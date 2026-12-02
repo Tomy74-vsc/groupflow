@@ -1,0 +1,41 @@
+name: Tenant database checks
+on:
+  pull_request:
+    paths:
+      - 'supabase/**'
+      - 'lib/supabase/database.types.ts'
+      - '.github/workflows/gf02-database.yml'
+permissions:
+  contents: read
+jobs:
+  tenant-database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Verify and unpack the pinned Supabase CLI
+        working-directory: ${{ runner.temp }}
+        run: |
+          npm pack --ignore-scripts --silent @supabase/cli-linux-x64@3.5.0
+          archive=supabase-cli-linux-x64-3.5.0.tgz
+          expected='CtKVw0N6TcChxEzMig2n8VW4n5OTIesb8Drk4GWraTwF0qQ7xIv1ntpazMposrnZVF4FnKghOpE+4LSpOTnLUA=='
+          test "$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)" = "$expected"
+          tar -xzf "$archive" package/bin/supabase
+          echo "$RUNNER_TEMP/package/bin" >> "$GITHUB_PATH"
+      - name: Reset and verify the local database
+        run: |
+          supabase --version
+          supabase db start
+          supabase db reset
+          supabase test db
+          supabase gen types typescript --schema public > "$RUNNER_TEMP/database.types.ts"
+          test -s "$RUNNER_TEMP/database.types.ts"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: public-database-types
+          path: ${{ runner.temp }}/database.types.ts
+          retention-days: 1
+      - name: Compare committed database types
+        run: diff -u lib/supabase/database.types.ts "$RUNNER_TEMP/database.types.ts"
