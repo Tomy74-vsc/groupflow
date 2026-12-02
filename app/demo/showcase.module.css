@@ -1,0 +1,9 @@
+.art { position: relative; isolation: isolate; overflow: hidden; height: clamp(9rem, 18vw, 15rem); border-radius: .3rem; }
+.garden { --cloth: #52694c; --stripe: #6f845f; --plate: #e0dfbf; --rim: #9a9b72; --napkin: #b4a376; }
+.parlour { --cloth: #704457; --stripe: #895b70; --plate: #f5e2d0; --rim: #c29183; --napkin: #cc919e; }
+.setting { position: absolute; inset: 0; background: repeating-linear-gradient(95deg,var(--cloth) 0 18px,var(--stripe) 19px 21px,var(--cloth) 22px 37px); }
+.setting i, .setting b { position: absolute; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle,var(--plate) 54%,var(--rim) 55%,var(--plate) 58% 66%,var(--rim) 67%,var(--plate) 69%); box-shadow: 4px 6px 12px #0003; }
+.setting i { width: 62%; left: -4%; top: -27%; }
+.setting b { width: 29%; right: 8%; bottom: -16%; }
+.setting span { position: absolute; width: 17%; height: 110%; left: 19%; top: -15%; transform: rotate(-29deg); background: linear-gradient(90deg,var(--napkin) 47%,#0002 49%,var(--napkin) 54%); box-shadow: 2px 4px 6px #0002; }
+.parlour .setting { transform: scaleX(-1); background: repeating-linear-gradient(45deg,transparent 0 16px,#ffffff0e 16px 32px),var(--cloth); }
