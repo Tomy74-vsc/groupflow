@@ -38,4 +38,7 @@ jobs:
           path: ${{ runner.temp }}/database.types.ts
           retention-days: 1
       - name: Compare committed database types
-        run: diff -u lib/supabase/database.types.ts "$RUNNER_TEMP/database.types.ts"
+        run: |
+          committed=lib/supabase/database.types.ts
+          if [ ! -f "$committed" ]; then committed=/dev/null; fi
+          diff -u "$committed" "$RUNNER_TEMP/database.types.ts"
