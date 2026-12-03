@@ -30,7 +30,12 @@ insert into auth.users(id,email,raw_user_meta_data) values
 select results_eq($$select role from memberships where user_id='10000000-0000-4000-8000-000000000002'$$,
   array['member'], 'invite creates ordinary membership regardless of metadata');
 
+select set_config('test.pending',prepare_invite('00000000-0000-4000-8000-000000000001',
+  '10000000-0000-4000-8000-000000000001','pending@example.invalid')::text,true);
 update tenants set active=false where slug='fixture-north';
+select throws_ok($$insert into auth.users(id,email,raw_user_meta_data) values
+  (gen_random_uuid(),'pending@example.invalid',jsonb_build_object('groupflow_ticket',current_setting('test.pending')))$$,
+  '42501',null,'suspension between authorization and delivery rolls back enrollment');
 set local role authenticated;
 select is_empty($$select role from memberships where tenant_id='00000000-0000-4000-8000-000000000001'$$,
   'suspended tenant hides membership');

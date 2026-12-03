@@ -13,7 +13,10 @@ enable_signup = false
 enable_anonymous_sign_ins = false
 
 [auth.email]
-enable_signup = false
+# CLI 3.5.0 maps this provider flag to GOTRUE_EXTERNAL_EMAIL_ENABLED.
+# The global auth.enable_signup above blocks registration.
+enable_signup = true
+enable_confirmations = true
 
 [auth.email.template.invite]
 subject = "Accept your GroupFlow invitation"

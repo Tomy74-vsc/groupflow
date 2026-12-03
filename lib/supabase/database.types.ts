@@ -145,7 +145,9 @@ isOneToOne: true
             [_ in never]: never
           }
           Functions: {
-            "prepare_invite": { Args: { actor: string; recipient: string; target: string }; Returns: string }
+            "prepare_invite":
+{ Args: { "actor": string,"recipient": string,"target": string }; Returns: string
+                           }
           }
           Enums: {
             "delivery_status": "pending"|"sent"|"failed","inquiry_status": "new"|"in_progress"|"closed"
