@@ -46,7 +46,7 @@
 .brand { font: 400 clamp(26px, 3vw, 42px)/1.15 Georgia, serif; letter-spacing: -.045em; }
 .desktopLinks, .panel { display: flex; gap: 26px; }
 .showcase nav a, .menu summary { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
-.showcase nav a:hover, .preview a:hover { text-decoration: underline; }
+.showcase nav a:hover { text-decoration: underline; }
 .desktopLinks a:last-child { color: var(--amber); border-bottom: 1px solid currentColor; }
 .menu { display: none; }
 .copy { margin: auto 0 0; padding: 100px 0 max(82px, 9svh); }
@@ -58,11 +58,6 @@
 .cta { display: inline-flex; align-items: center; justify-content: space-between; gap: 32px; min-height: 50px; padding: 12px 20px; color: var(--ink); background: var(--amber); font-size: 15px; font-weight: 600; }
 .cta:hover { background: var(--paper); }
 .credit { position: absolute; right: var(--gutter); bottom: 17px; color: var(--amber); font-size: 12px; }
-.preview { display: none; padding: 34px max(24px, 5vw); border-top: 1px solid var(--amber); }
-.preview:target { display: block; }
-.preview h2 { font: 400 40px/1.1 Georgia, serif; }
-.preview p { margin: 12px 0; }
-.preview a { display: inline-flex; align-items: center; min-height: 44px; margin-right: 24px; text-decoration: underline; color: var(--amber); }
 @media (max-width: 720px) {
   .hero::before { background: linear-gradient(180deg, #1d1714dd, transparent 20%, #1d1714bc 35%, #1d1714cf 68%, var(--ink)); }
   .header { padding: 13px 0; }

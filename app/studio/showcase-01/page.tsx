@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { Metadata } from "next";
+import { Discovery } from "./discovery";
 import { Navigation } from "./navigation";
 import styles from "./showcase.module.css";
 
@@ -7,12 +8,6 @@ export const metadata: Metadata = {
   title: "Maison Aurèle · Les Heures dorées",
   description: "Une soirée sous les voûtes de Maison Aurèle. Présentation fictive.",
 };
-
-const previews = [
-  { id: "espaces", title: "Les espaces", detail: "La visite des espaces sera disponible dans la suite de la démonstration." },
-  { id: "offres", title: "Les offres", detail: "Les offres seront présentées dans la suite de la démonstration." },
-  { id: "demande", title: "Votre événement", detail: "Vous êtes dans une simulation. Aucune demande n’est envoyée à la maison." },
-];
 
 export default function Showcase01() {
   return <main className={styles.showcase} lang="fr">
@@ -31,10 +26,6 @@ export default function Showcase01() {
       </div>
       <span className={styles.credit}>Maison Aurèle · Scène fictive</span>
     </div>
-    {previews.map(({ id, title, detail }) => <section key={id} id={id} tabIndex={-1} aria-labelledby={id + "-titre"} className={styles.preview}>
-      <h2 id={id + "-titre"}>{title}</h2><p>{detail}</p>
-      {id !== "demande" && <a href="#demande">Parler de mon événement</a>}
-      <a href="#maison">Retour à la maison</a>
-    </section>)}
+    <Discovery />
   </main>;
 }
