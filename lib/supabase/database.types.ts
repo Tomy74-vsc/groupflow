@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "email_outbox": {
                   Row: {
-                    "attempts": number,"id": string,"inquiry_id": string,"message_kind": string,"next_attempt_at": string,"recipient": string,"status": Database["public"]['Enums']["delivery_status"],"tenant_id": string
+                    "attempts": number,"id": string,"inquiry_id": string,"message_kind": string,"next_attempt_at": string,"recipient": string | null,"status": Database["public"]['Enums']["delivery_status"],"tenant_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attempts"?: number,"id"?: string,"inquiry_id": string,"message_kind": string,"next_attempt_at"?: string,"recipient": string,"status"?: Database["public"]['Enums']["delivery_status"],"tenant_id": string
+                    "attempts"?: number,"id"?: string,"inquiry_id": string,"message_kind": string,"next_attempt_at"?: string,"recipient"?: string | null,"status"?: Database["public"]['Enums']["delivery_status"],"tenant_id": string
                   }
                   Update: {
-                    "attempts"?: number,"id"?: string,"inquiry_id"?: string,"message_kind"?: string,"next_attempt_at"?: string,"recipient"?: string,"status"?: Database["public"]['Enums']["delivery_status"],"tenant_id"?: string
+                    "attempts"?: number,"id"?: string,"inquiry_id"?: string,"message_kind"?: string,"next_attempt_at"?: string,"recipient"?: string | null,"status"?: Database["public"]['Enums']["delivery_status"],"tenant_id"?: string
                   }
                   Relationships: [
                     {
