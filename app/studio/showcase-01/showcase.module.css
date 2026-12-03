@@ -52,7 +52,8 @@
 .copy { margin: auto 0 0; padding: 100px 0 max(82px, 9svh); }
 .eyebrow { display: flex; align-items: center; gap: 14px; color: var(--amber); font-size: 12px; letter-spacing: .19em; text-transform: uppercase; }
 .eyebrow::before { content: ""; width: 38px; border-top: 1px solid; }
-.copy h1 { margin: 20px 0 32px; font: 400 clamp(60px, 7.5vw, 114px)/.98 Georgia, serif; letter-spacing: -.057em; }
+.copy h1 { margin: 20px 0 16px; font: 400 clamp(60px, 7.5vw, 114px)/.98 Georgia, serif; letter-spacing: -.057em; }
+.offer { max-width: 43ch; margin-bottom: 24px; font-size: 17px; line-height: 1.45; }
 .copy em { display: block; color: var(--paper); }
 .cta { display: inline-flex; align-items: center; justify-content: space-between; gap: 32px; min-height: 50px; padding: 12px 20px; color: var(--ink); background: var(--amber); font-size: 15px; font-weight: 600; }
 .cta:hover { background: var(--paper); }
@@ -63,14 +64,15 @@
 .preview p { margin: 12px 0; }
 .preview a { display: inline-flex; align-items: center; min-height: 44px; margin-right: 24px; text-decoration: underline; color: var(--amber); }
 @media (max-width: 720px) {
-  .hero::before { background: linear-gradient(180deg, #1d1714dd, transparent 25%, transparent 43%, #1d1714e8 76%, var(--ink)); }
+  .hero::before { background: linear-gradient(180deg, #1d1714dd, transparent 22%, #1d1714aa 43%, #1d1714cf 68%, var(--ink)); }
   .header { padding: 13px 0; }
   .desktopLinks { display: none; }
   .menu { display: block; }
   .menu summary { gap: 10px; cursor: pointer; list-style: none; }
   .menu summary::-webkit-details-marker { display: none; }
   .panel { position: absolute; z-index: 1; inset: 100% 0 auto; flex-direction: column; gap: 0; padding: 10px 18px; background: var(--ink); border: 1px solid var(--amber); }
-  .copy { padding-bottom: 66px; }
-  .copy h1 { font-size: clamp(45px, 12.3vw, 76px); margin: 16px 0 24px; }
+  .copy { padding: 28px 0 clamp(56px, 24.5svh, 210px); }
+  .copy h1 { font-size: clamp(45px, 12.3vw, 76px); margin: 16px 0 12px; }
+  .offer { margin-bottom: 18px; font-size: 16px; }
   .credit { right: auto; left: var(--gutter); }
 }
