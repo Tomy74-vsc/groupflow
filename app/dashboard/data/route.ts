@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { tenantAccess } from "@/lib/supabase/tenant-auth";
+import { tenantAccessWithClient } from "@/lib/supabase/tenant-auth";
 import { change, pageSize, parseQuery } from "@/lib/dashboard/query";
 
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   }
   const query = parseQuery(params);
   if (!query) return json(null, 400);
-  const access = await tenantAccess(query.tenant);
+  const access = await tenantAccessWithClient(client, query.tenant);
   if (!access.ok) return json(null, access.status);
   const venue = await client.from("tenants").select("name").eq("id", query.tenant).maybeSingle();
   if (venue.error || !venue.data) return json(null, venue.error ? 503 : 403);
@@ -41,9 +41,9 @@ export async function POST(request: Request) {
   const parsed = change.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return json(null, 400);
   const input = parsed.data;
-  const access = await tenantAccess(input.tenant);
-  if (!access.ok) return json(null, access.status);
   const client = await createClient();
+  const access = await tenantAccessWithClient(client, input.tenant);
+  if (!access.ok) return json(null, access.status);
   const row = client.from("inquiries");
   if (input.kind === "status") {
     const result = await row.update({ status: input.value }).eq("tenant_id", input.tenant)

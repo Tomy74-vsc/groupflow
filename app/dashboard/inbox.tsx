@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { labels, statuses, type Result, type Status } from "@/lib/dashboard/query";
 
 function Badge({ status }: { status: Status }) {
@@ -24,6 +24,9 @@ function View({ query }: { query: string }) {
   const [data, setData] = useState<Result>();
   const [error, setError] = useState(0);
   const [revision, refresh] = useState(0);
+  const [failure, setFailure] = useState<{kind: "status" | "note"; code: number}>();
+  const alert = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (failure) alert.current?.focus(); }, [failure]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const params = new URLSearchParams(query);
@@ -53,14 +56,28 @@ function View({ query }: { query: string }) {
     const value = new FormData(form).get("value");
     setBusy(true);
     setMessage("");
+    setFailure(undefined);
     try {
       const response = await fetch("/dashboard/data", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ tenant, inquiry: data.detail.id, kind, value, ...(kind === "status" && { previous: data.detail.status }) }) });
-      if (!response.ok) { setError(response.status); return; }
+      if (!response.ok) { setFailure({kind, code:response.status}); return; }
       if (kind === "note") form.reset();
       setMessage(kind === "note" ? "Note added." : "Status updated.");
       refresh(current => current + 1);
-    } catch { setError(503); } finally { setBusy(false); }
+    } catch { setFailure({kind, code:503}); } finally { setBusy(false); }
+  }
+  function feedback(kind: "note" | "status") {
+    if (failure?.kind !== kind) return null;
+    return <div><p ref={alert} role="alert" tabIndex={-1}>{errorText(failure.code)}</p>
+      {failure.code === 409 && <button type="button" onClick={async () => {
+        try {
+          const response = await fetch("/dashboard/data?" + query, {cache:"no-store"});
+          if (!response.ok) { setFailure({kind, code:response.status}); return; }
+          setData(await response.json());
+          setFailure(undefined);
+          setMessage("Current status loaded.");
+        } catch { setFailure({kind, code:503}); }
+      }}>Refresh status</button>}</div>;
   }
   if (error) return <section><p role="alert">{errorText(error)}</p>
     {error === 401 ? <Link href="/dashboard/login">Sign in</Link> : <Link href="/dashboard">Choose an establishment</Link>}</section>;
@@ -75,16 +92,16 @@ function View({ query }: { query: string }) {
         <Link key={s} aria-current={(params.get("status") ?? "all") === s ? "page" : undefined}
           href={href({status:s === "all" ? null : s, page:null})}>{s === "all" ? "All" : labels[s]}</Link>)}</nav>
       {data.rows.length ? <Table><caption>Group dining requests</caption><thead><tr><th scope="col">Requested date</th><th scope="col">Guests</th><th scope="col">Status</th></tr></thead>
-        <tbody>{data.rows.map(row => <tr key={row.id}><td><Link href={href({inquiry:row.id})}>{row.requested_date}</Link></td><td>{row.party_size}</td><td><Badge status={row.status}/></td></tr>)}</tbody></Table> : <p>No matching inquiries.</p>}
+        <tbody>{data.rows.map(row => <tr key={row.id}><td><Link aria-label={`Inquiry for ${row.requested_date}, ${row.party_size} guests, reference ${row.id}`} href={href({inquiry:row.id})}>{row.requested_date}</Link></td><td>{row.party_size}</td><td><Badge status={row.status}/></td></tr>)}</tbody></Table> : <p>No matching inquiries.</p>}
       <nav aria-label="Pagination">{page > 1 && <Link href={href({page:String(page-1)})}>Previous</Link>} Page {page} {data.more && <Link href={href({page:String(page+1)})}>Next</Link>}</nav>
     </> : <>
       <Link href={href({inquiry:null})}>Back to inquiries</Link>
       <h2>Inquiry for {data.detail.requested_date}</h2>
       <p>{data.detail.party_size} guests · <Badge status={data.detail.status}/></p>
       <a href={"mailto:" + encodeURIComponent(data.detail.contact_email).replace("%40", "@")}>Reply to {data.detail.contact_email}</a>
-      <form onSubmit={e => save(e, "status")}><label>Inquiry status<select name="value" defaultValue={data.detail.status}>{statuses.map(s => <option key={s} value={s}>{labels[s]}</option>)}</select></label><button disabled={busy}>Save status</button></form>
+      <form onSubmit={e => save(e, "status")}><label>Inquiry status<select key={data.detail.status} name="value" defaultValue={data.detail.status}>{statuses.map(s => <option key={s} value={s}>{labels[s]}</option>)}</select></label><button disabled={busy}>Save status</button>{feedback("status")}</form>
       <h3>Internal notes</h3>
-      <form onSubmit={e => save(e, "note")}><label>New note (500 characters maximum)<textarea required maxLength={500} name="value"/></label><button disabled={busy}>Add note</button></form>
+      <form onSubmit={e => save(e, "note")}><label>New note (500 characters maximum)<textarea required maxLength={500} name="value"/></label><button disabled={busy}>Add note</button>{feedback("note")}</form>
       <p role="status">{message}</p>
       {data.notes.length ? <><p>Latest notes (up to 20)</p><ul>{data.notes.map(n => <li key={n.id}>{n.body}</li>)}</ul></> : <p>No notes yet.</p>}
     </>}

@@ -2,7 +2,10 @@ import "server-only";
 import { createClient } from "./server";
 
 export async function tenantAccess(tenantId: string, operatorOnly = false) {
-  const client = await createClient();
+  return tenantAccessWithClient(await createClient(), tenantId, operatorOnly);
+}
+
+export async function tenantAccessWithClient(client: Awaited<ReturnType<typeof createClient>>, tenantId: string, operatorOnly = false) {
   const { data: { user }, error } = await client.auth.getUser();
   if (error || !user) return { ok: false, status: 401 } as const;
 

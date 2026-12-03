@@ -4,6 +4,9 @@ on:
     paths:
       - 'supabase/**'
       - 'app/auth/**'
+      - 'app/dashboard/**'
+      - 'lib/dashboard/**'
+      - 'tests/integration/dashboard.mjs'
       - 'lib/supabase/**'
       - 'tests/integration/local-auth.mjs'
       - '.github/workflows/gf02-database.yml'
@@ -54,5 +57,10 @@ jobs:
       - name: Verify invitation, sessions and recovery with local Auth and Mailpit
         run: |
           supabase stop --no-backup >/dev/null 2>&1
+          # Short-lived JWTs in the disposable stack exercise actual session rotation.
+          sed -i '/^\[auth\]$/a jwt_expiry = 180' supabase/config.toml
           supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor >/dev/null 2>&1
           node tests/integration/local-auth.mjs
+      - name: Verify dashboard against local Auth, PostgREST and PostgreSQL
+        timeout-minutes: 5
+        run: node tests/integration/dashboard.mjs
