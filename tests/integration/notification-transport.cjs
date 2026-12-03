@@ -13,6 +13,11 @@ globalThis.fetch = async function notificationFixture(input, init) {
     const payload = JSON.parse(init.body);
     if (!key || payload.to !== "guest@example.invalid" || !payload.text || payload.from !== NOTIFICATION_FROM)
       throw new Error("Unexpected fixture");
+    if (process.env.GF10_LOOPBACK_TRANSPORT === "1") {
+      return original("http://127.0.0.1:3111/emails", {
+        method: "POST", headers: { "Idempotency-Key": key }, body: init.body, signal: init.signal,
+      });
+    }
     if (!accepted.has(key)) {
       accepted.set(key, init.body);
       throw new Error("Simulated response loss after acceptance");
