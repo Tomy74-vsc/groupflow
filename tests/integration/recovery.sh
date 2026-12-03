@@ -111,7 +111,9 @@ create schema extensions;
 create extension if not exists pgcrypto with schema extensions;
 create extension if not exists "uuid-ossp" with schema extensions;
 SQL
-pg_restore "${dst[@]}" --clean --if-exists --exit-on-error --single-transaction "$work/application.dump"
+# initdb supplied the initial public schema and its built-in ACL. The dump
+# records changes relative to that baseline. Restore directly into this fresh DB.
+pg_restore "${dst[@]}" --exit-on-error --single-transaction "$work/application.dump"
 snapshot after "${dst[@]}"
 cmp -s "$work/before.schema" "$work/after.schema" || { echo 'Object definitions differ'; exit 1; }
 if ! cmp -s "$work/before.grants" "$work/after.grants"; then
