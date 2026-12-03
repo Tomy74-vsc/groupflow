@@ -7,9 +7,10 @@ const palettes = {
   marine: "bg-[#dcecf0] text-[#153f50]",
 } satisfies Record<Branding["palette"], string>;
 
-export function GroupDiningShell({ page, banner = "Group dining", children, presentation }: {
+export function GroupDiningShell({ page, banner = "Group dining", children, presentation, inquiryEnabled }: {
   page: Extract<PublicGroupPage, { status: "active" }>;
   banner?: string;
+  inquiryEnabled?: boolean;
   children?: ReactNode;
   presentation?: {
     surface: string;
@@ -47,7 +48,7 @@ export function GroupDiningShell({ page, banner = "Group dining", children, pres
           </section>
         </div>
         {children}
-        <p className="border-t border-current pt-4 text-sm">Fictional establishment · Preview only</p>
+        <p className="border-t border-current pt-4 text-sm">{inquiryEnabled ? branding.name : "Fictional establishment · Preview only"}</p>
       </main>
     </div>
   );
