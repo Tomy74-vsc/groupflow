@@ -35,3 +35,27 @@ CHROMIUM_PATH=/usr/bin/chromium node tests/browser/inquiry.mjs
 The browser replaces the widget script and the server preload answers verification locally. Both are test fixtures. The configured page accepts one receipt outbox intent per inquiry. No sender runs. Dates use UTC calendar days. The page's server-owned group settings determine qualification. All five configuration values are required to expose the form on the selected active presentation route. The URL must belong to the dedicated intake login. The database checks active state again when it writes.
 
 Bodies are limited to 8 KiB. Siteverify accepts tokens up to 2048 characters and has a four-second request timeout. Each server process starts at most 120 checks per minute with eight in flight. Saturation can temporarily delay legitimate verification on that process. Restarts reset these local limits and multiple instances have independent limits. Only a verified new inquiry consumes one of the 20 shared database admissions per tenant per minute. Retries and rolled-back writes preserve capacity. The database stores one counter per tenant and binds token digests for six minutes. A request key is unique per tenant. A repeat with matching details returns success without adding another inquiry or receipt.
+
+### GF-08 establishment provisioning and preview
+
+With the disposable local Supabase stack running on port 54322, supply its owner password
+in GF_LOCAL_DB_PASSWORD and run the following from the repository root.
+
+```sh
+node scripts/provision-establishment.mjs fixtures/onboarding/cedar-room.json
+node scripts/provision-establishment.mjs fixtures/onboarding/blue-kettle.json
+```
+
+Reapply the same UUID to edit the establishment or set active to false or true.
+Bootstrap synthetic operator memberships using the existing local GF-03 authority.
+The GF-03 invitation at /auth enrolls members. Only an active tenant operator
+can load /onboarding/<tenant-uuid>/view from the preview. It returns the displayed
+fields. The owner config and notification address stay outside that response.
+The public /r/<slug> catalog remains embedded. Its four names are reserved by
+the CLI. Provisioning never publishes a new public intake or changes qualification.
+The existing local-auth integration now exercises both supplied configurations
+in a freshly initialized local stack, including Mailpit and real session renewal.
+
+For repeatable visual checks run `pnpm build`, then `pnpm start --hostname 127.0.0.1 --port 3108`.
+In another terminal run `CHROMIUM_PATH=/usr/bin/chromium node tests/browser/onboarding.mjs`.
+Set GF08_SCREENSHOTS to a private directory outside the checkout to retain captures.

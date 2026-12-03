@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getPublicGroupPage } from "../../app/r/[slug]/public-settings.ts";
 
 const label = (max: number) => z.string().trim().min(1).max(max);
 export const profileSchema = z.strictObject({
@@ -16,7 +17,7 @@ export const profileSchema = z.strictObject({
 });
 export const establishmentSchema = z.strictObject({
   id: z.uuid(),
-  slug: z.string().max(80).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+  slug: z.string().max(80).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).refine(slug => !getPublicGroupPage(slug), "Reserved public slug"),
   name: label(80),
   active: z.boolean(),
   profile: profileSchema,

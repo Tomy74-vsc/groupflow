@@ -1,3 +1,4 @@
+import { provisionFixtures } from "./onboarding.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -8,7 +9,7 @@ import { chromium } from "playwright";
 const app = "http://localhost:3000";
 const api = "http://127.0.0.1:54321";
 const mail = "http://127.0.0.1:54324";
-const tenant = "00000000-0000-4000-8000-000000000001";
+let tenant, fixtures;
 const run = randomUUID();
 const member = `member-${run}@example.invalid`;
 const operator = `operator-${run}@example.invalid`;
@@ -90,6 +91,10 @@ try {
     encoding: "utf8", stdio: ["ignore", "pipe", "ignore"],
   }));
   assert.equal(status.API_URL, api);
+  fixtures = await provisionFixtures(status);
+  const [cedar, kettle] = fixtures.venues;
+  tenant = cedar.id;
+  const view = id => app + "/onboarding/" + id + "/view";
   const publicKey = status.PUBLISHABLE_KEY || status.ANON_KEY;
   const secretKey = status.SECRET_KEY || status.SERVICE_ROLE_KEY;
   assert.ok(publicKey && secretKey);
@@ -133,6 +138,41 @@ try {
     await op.getByLabel("Invitee email").fill(member);
     await submit(op, "Invite member", "/auth?status=invited");
   });
+  await check("operator previews, cross-tenant denial, suspension and real cookie rotation", async () => {
+    assert.equal((await staff.request.get(view(kettle.id))).status(), 403);
+    assert.equal((await (await staff.request.get(view(cedar.id))).json()).name, cedar.name);
+    const other = await context();
+    assert.equal((await other.request.get(view(cedar.id))).status(), 401);
+    const otherEmail = "blue-" + run + "@example.invalid", pass = password();
+    const account = await admin.auth.admin.createUser({ email:otherEmail,password:pass,email_confirm:true });
+    assert.ok(account.data.user && !account.error);
+    const enrolled = await admin.from("memberships").insert({tenant_id:kettle.id,user_id:account.data.user.id,role:"operator"});
+    assert.ok(!enrolled.error);
+    await login(await other.newPage(), otherEmail, pass);
+    assert.equal((await (await other.request.get(view(kettle.id))).json()).name, kettle.name);
+    assert.equal((await other.request.get(view(cedar.id))).status(), 403);
+    await other.close();
+    await fixtures.apply({...cedar, active:false});
+    const suspended = await fixtures.snapshot();
+    assert.equal((await staff.request.get(view(tenant))).status(), 403);
+    assert.deepEqual(await fixtures.snapshot(), suspended);
+    await fixtures.apply(cedar);
+    const session = async () => {
+      const chunks = (await staff.cookies(app)).filter(c => /^sb-.+-auth-token(?:\.\d+)?$/.test(c.name))
+        .sort((a,b) => a.name.localeCompare(b.name,"en",{numeric:true}));
+      return JSON.parse(Buffer.from(chunks.map(c => c.value).join("").slice(7),"base64url"));
+    };
+    const before = await session();
+    const wait = before.expires_at * 1000 - Date.now() - 59000;
+    assert.ok(wait < 150000);
+    await delay(Math.max(0,wait));
+    const renewed = await staff.request.get(view(tenant));
+    assert.equal(renewed.status(), 200);
+    assert.ok((await renewed.headersArray()).some(h => h.name.toLowerCase() === "set-cookie"));
+    const after = await session();
+    assert.ok(after.expires_at > before.expires_at && after.refresh_token !== before.refresh_token);
+    assert.deepEqual(await fixtures.snapshot(), fixtures.initial);
+  });
   await staff.close();
   const recipient = await context();
   const page = await recipient.newPage();
@@ -144,6 +184,8 @@ try {
     await page.getByLabel("New password").fill(firstPass);
     await submit(page, "Save password", "/auth/tenants");
     await membership(recipient, "member");
+    assert.equal((await recipient.request.get(view(tenant))).status(), 403);
+    assert.deepEqual(await fixtures.snapshot(), fixtures.initial);
     await signOut(page);
   });
   await check("consumed invitation denied without a session", async () => {
@@ -188,6 +230,7 @@ try {
   console.error("FAIL", stage);
   process.exitCode = 1;
 } finally {
+  await fixtures?.close();
   await browser?.close();
   server?.kill();
 }

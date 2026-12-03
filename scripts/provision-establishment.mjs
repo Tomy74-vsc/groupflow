@@ -13,10 +13,13 @@ const db = postgres({
 });
 try {
   await db.begin(async tx => {
-    await tx`insert into public.tenants (id, slug, name, active, profile)
-      values (${config.id}, ${config.slug}, ${config.name}, ${config.active}, ${tx.json(config.profile)})
+    await tx`insert into public.tenants (id, slug, name, active)
+      values (${config.id}, ${config.slug}, ${config.name}, ${config.active})
       on conflict (id) do update set slug = excluded.slug, name = excluded.name,
-        active = excluded.active, profile = excluded.profile`;
+        active = excluded.active`;
+    await tx`insert into public.establishment_presentations (tenant_id, presentation)
+      values (${config.id}, ${tx.json(config.profile)})
+      on conflict (tenant_id) do update set presentation = excluded.presentation`;
     await tx`insert into public.tenant_settings (tenant_id) values (${config.id})
       on conflict (tenant_id) do nothing`;
   });

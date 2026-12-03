@@ -25,6 +25,26 @@ isOneToOne: false
       referencedColumns: ["tenant_id","id"]
     }
                   ]
+                },"establishment_presentations": {
+                  Row: {
+                    "presentation": Json,"tenant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "presentation": Json,"tenant_id": string
+                  }
+                  Update: {
+                    "presentation"?: Json,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "establishment_presentations_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: true
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"inquiries": {
                   Row: {
                     "contact_email": string,"created_at": string,"id": string,"party_size": number,"request_key": string,"requested_date": string,"status": Database["public"]['Enums']["inquiry_status"],"tenant_id": string
@@ -127,14 +147,14 @@ isOneToOne: true
                   ]
                 },"tenants": {
                   Row: {
-                    "active": boolean,"id": string,"name": string,"profile": Json | null,"slug": string
+                    "active": boolean,"id": string,"name": string,"slug": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"id"?: string,"name": string,"profile"?: Json | null,"slug": string
+                    "active"?: boolean,"id"?: string,"name": string,"slug": string
                   }
                   Update: {
-                    "active"?: boolean,"id"?: string,"name"?: string,"profile"?: Json | null,"slug"?: string
+                    "active"?: boolean,"id"?: string,"name"?: string,"slug"?: string
                   }
                   Relationships: [
                     
