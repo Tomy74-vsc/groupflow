@@ -6,10 +6,11 @@ language sql as $$
   select inquiry_private.submit(slug, ('00000000-0000-4000-8000-' || lpad(key_suffix::text,12,'0'))::uuid,
     'guest@example.invalid', 8, '2030-02-02', proof, true)
 $$;
-set local role groupflow_intake;
 do $$
 begin
-  if has_table_privilege(current_user,'public.inquiries','INSERT')
+  if not has_schema_privilege('groupflow_intake','inquiry_private','usage')
+    or not has_function_privilege('groupflow_intake', 'inquiry_private.submit(text,uuid,text,integer,date,text,boolean)', 'execute')
+    or has_table_privilege('groupflow_intake','public.inquiries','INSERT')
     or has_schema_privilege('anon','inquiry_private','usage')
     or has_schema_privilege('authenticated','inquiry_private','usage') then
     raise exception 'intake privileges too broad';
@@ -29,11 +30,9 @@ begin
     raise exception 'retry or isolation failure';
   end if;
 end $$;
-reset role;
 update public.tenants set active=false where slug='intake-a';
 -- Fail the outbox write inside a subtransaction and check that its inquiry rolled back.
 alter table public.email_outbox add constraint intake_failure_fixture check (false) not valid;
-set local role groupflow_intake;
 do $$
 begin
   if inquiry_private.reserve('intake-a') or pg_temp.submit_fixture('intake-a',3,'proof-c') then
@@ -45,7 +44,6 @@ begin
   exception when check_violation then null;
   end;
 end $$;
-reset role;
 do $$
 begin
   if (select count(*) from public.inquiries i join public.tenants t on t.id=i.tenant_id
