@@ -1,0 +1,38 @@
+import type { Metadata } from "next";
+import { Navigation } from "./navigation";
+import styles from "./showcase.module.css";
+
+export const metadata: Metadata = {
+  title: "Maison Aurèle · Les Heures dorées",
+  description: "Une soirée sous les voûtes de Maison Aurèle. Présentation fictive.",
+};
+
+const previews = [
+  { id: "espaces", title: "Les espaces", detail: "La visite des espaces sera disponible dans la suite de la démonstration." },
+  { id: "offres", title: "Les offres", detail: "Les offres seront présentées dans la suite de la démonstration." },
+  { id: "demande", title: "Votre événement", detail: "Vous êtes dans une simulation. Aucune demande n’est envoyée à la maison." },
+];
+
+export default function Showcase01() {
+  return <main className={styles.showcase} lang="fr">
+    <a className={styles.skip} href="#demande">Aller à la demande simulée</a>
+    <div className={styles.hero} id="maison" tabIndex={-1}>
+      <div className={styles.art} aria-hidden="true" />
+      <header className={styles.header}>
+        <span className={styles.brand}>Maison Aurèle</span>
+        <Navigation />
+      </header>
+      <div className={styles.copy}>
+        <p className={styles.eyebrow}>Les Heures dorées</p>
+        <h1>Le soir prend <em>une autre allure.</em></h1>
+        <a className={styles.cta} href="#demande">Parler de mon événement <span aria-hidden="true">↗</span></a>
+      </div>
+      <span className={styles.credit}>Maison fictive · Illustration provisoire</span>
+    </div>
+    {previews.map(({ id, title, detail }) => <section key={id} id={id} tabIndex={-1} aria-labelledby={id + "-titre"} className={styles.preview}>
+      <h2 id={id + "-titre"}>{title}</h2><p>{detail}</p>
+      {id !== "demande" && <a href="#demande">Parler de mon événement</a>}
+      <a href="#maison">Retour à la maison</a>
+    </section>)}
+  </main>;
+}

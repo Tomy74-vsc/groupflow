@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" fill="none">
+  <title>Étude de voûtes dans la lumière du soir</title>
+  <defs>
+    <linearGradient id="plaster" x2=".85" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#443023"/><stop offset=".45" stop-color="#a7724b"/><stop offset=".72" stop-color="#6b4835"/><stop offset="1" stop-color="#30241e"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".55" cy=".55" r=".64">
+      <stop stop-color="#ffda93"/><stop offset=".4" stop-color="#ce905d"/><stop offset="1" stop-color="#805338"/>
+    </radialGradient>
+    <linearGradient id="floor" x2="1" y2=".8"><stop stop-color="#8b6046"/><stop offset="1" stop-color="#443027"/></linearGradient>
+    <g id="vault">
+      <path d="M0 900V0h1440v900h-250V535C1190 225 980 40 720 32 460 40 250 225 250 535v365Z" fill="url(#plaster)"/>
+      <path d="M244 900V535C244 222 457 34 720 26c263 8 476 196 476 509v365" stroke="#dba177" stroke-width="5" opacity=".58"/>
+      <path d="M250 900V535C250 225 460 40 720 32c260 8 470 193 470 503v365" stroke="#30231d" stroke-width="11" opacity=".7"/>
+    </g>
+  </defs>
+  <path fill="url(#glow)" d="M0 0h1440v900H0z"/>
+  <path fill="url(#floor)" d="M0 615h1440v285H0z"/>
+  <path d="m724 615-120 285H94l579-285z" fill="#e4ae73" opacity=".55"/>
+  <use href="#vault" transform="translate(485 317) scale(.327)"/>
+  <use href="#vault" transform="translate(351 224) scale(.513)"/>
+  <use href="#vault" transform="translate(177 103) scale(.755)"/>
+  <use href="#vault"/>
+</svg>
