@@ -4,6 +4,11 @@ on:
     paths:
       - 'supabase/**'
       - 'docs/release-candidate.md'
+      - 'app/r/**'
+      - 'lib/inquiry/**'
+      - 'tests/browser/install-link.mjs'
+      - 'tests/integration/rehearsal*'
+      - 'tests/integration/mailpit.mjs'
       - 'tests/browser/inquiry.mjs'
       - 'tests/integration/release-inquiry.sh'
       - 'lib/notifications/**'
@@ -82,3 +87,14 @@ jobs:
         run: |
           pnpm build
           bash tests/integration/release-inquiry.sh
+      - name: Rehearse two installations with real local Auth, Mailpit and admission
+        id: rehearsal
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+          GF12_CAPTURES: ${{ runner.temp }}/gf12-private
+        run: node tests/integration/rehearsal.mjs
+      - name: "Installed from prepared inputs — Cedar ${{ steps.rehearsal.outputs.cedar-room-groups }} s, Kettle ${{ steps.rehearsal.outputs.blue-kettle-groups }} s"
+        run: test "$(find "$RUNNER_TEMP/gf12-private" -name '*.png' | wc -l)" -ge 12
+      - name: "Rehearsal stopped at ${{ steps.rehearsal.outputs.failed_stage }}"
+        if: failure() && steps.rehearsal.outcome == 'failure'
+        run: exit 1

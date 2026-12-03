@@ -15,10 +15,26 @@ export const profileSchema = z.strictObject({
     diningStyle: label(80),
   }).refine(value => value.minGuests <= value.maxGuests, "Invalid guest range"),
 });
+export const publicationSlug = z.string().max(80).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).refine(slug => !getPublicGroupPage(slug), "Reserved public slug");
+
 export const establishmentSchema = z.strictObject({
   id: z.uuid(),
-  slug: z.string().max(80).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).refine(slug => !getPublicGroupPage(slug), "Reserved public slug"),
+  slug: publicationSlug,
   name: label(80),
   active: z.boolean(),
   profile: profileSchema,
 });
+
+export const publicationSchema = z.strictObject({
+  revision: z.uuid(),
+  slug: publicationSlug,
+  name: establishmentSchema.shape.name,
+  palette: profileSchema.shape.palette,
+  description: profileSchema.shape.description,
+  groupSettings: profileSchema.shape.groupSettings,
+});
+
+export function publicProjection(venue: z.infer<typeof establishmentSchema>, revision: string) {
+  const { description, palette, groupSettings } = venue.profile;
+  return publicationSchema.parse({ revision, slug: venue.slug, name: venue.name, description, palette, groupSettings });
+}

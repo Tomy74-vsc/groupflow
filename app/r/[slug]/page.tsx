@@ -1,20 +1,23 @@
-import { configuration, action, activeIntake } from "@/lib/inquiry/server";
+import { action, resolveGroupPage } from "@/lib/inquiry/server";
 import { InquiryForm } from "./inquiry/form";
 import { notFound } from "next/navigation";
-import { getPublicGroupPage } from "./public-settings";
+import { cache } from "react";
+
+export const dynamic = "force-dynamic";
+const resolve = cache(resolveGroupPage);
 
 import { GroupDiningShell } from "./group-dining-shell";
 
 type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props) {
-  const page = getPublicGroupPage((await params).slug);
+  const { page } = await resolve((await params).slug);
   return { title: page?.status === "active" ? `${page.branding.name} | Group dining` : "Group dining unavailable" };
 }
 
 export default async function GroupPage({ params }: Props) {
   const { slug } = await params;
-  const page = getPublicGroupPage(slug);
+  const { page, admission } = await resolve(slug);
   if (!page) notFound();
   if (page.status === "inactive") {
     return (
@@ -25,10 +28,8 @@ export default async function GroupPage({ params }: Props) {
     );
   }
 
-  const config = configuration(slug);
-  const enabled = config && await activeIntake(slug, config.url);
-  return <GroupDiningShell page={page} inquiryEnabled={enabled}>
-    {config && !enabled && <p role="status">Group inquiries are currently unavailable.</p>}
-    {config && enabled && <InquiryForm slug={slug} siteKey={config.siteKey} action={action} />}
+  return <GroupDiningShell page={page} inquiryEnabled={Boolean(admission)}>
+    {slug === process.env.INQUIRY_SLUG && !admission && <p role="status">Group inquiries are currently unavailable.</p>}
+    {admission && <InquiryForm slug={slug} siteKey={admission.siteKey} action={action} />}
   </GroupDiningShell>;
 }

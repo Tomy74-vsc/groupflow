@@ -14,10 +14,13 @@ try {
     for (const width of [375,1280]) {
       const page = await browser.newPage({viewport:{width,height:800},serviceWorkers:"block"});
       const path = "/onboarding/" + id;
+      let published = false;
+      const href = "https://fixture.invalid/r/" + slug;
       await page.route("**/*", route => {
         const url = new URL(route.request().url());
         if (url.origin !== origin || route.request().method() !== "GET") return route.abort();
         if (url.pathname === path + "/view") return route.fulfill({json:{
+          installation: published ? {href, html:'<a href="' + href + '">Réserver pour un groupe</a>'} : null,
           name, initials:profile.monogram, description:profile.description, palette:profile.palette,
           sans:profile.typography === "sans", tableImage:profile.image === "table", groups:profile.groupSettings,
         }});
@@ -37,6 +40,20 @@ try {
       await page.locator("img").evaluate(image => image.decode());
       await reviewCapture(page, process.env.GF08_SCREENSHOTS, slug + "-" + width + "-details");
       console.log("PASS",slug,width,"keyboard, axe and layout");
+      assert.equal(await page.getByRole("button", {name:"Copier le lien"}).count(), 0);
+      published = true;
+      await page.reload();
+      const copy = page.getByRole("button", {name:"Copier le lien"});
+      await copy.waitFor();
+      await page.getByLabel("Lien public").focus();
+      await page.keyboard.press("Tab");
+      assert.ok(await copy.evaluate(el => el === document.activeElement));
+      await reviewCapture(page, process.env.GF08_SCREENSHOTS, slug + "-" + width + "-integration");
+      await page.keyboard.press("Enter");
+      await page.getByText("Lien copié.", {exact:true}).waitFor();
+      await page.addScriptTag({path:require.resolve("axe-core/axe.min.js")});
+      assert.deepEqual(await page.evaluate(async () => (await window.axe.run()).violations.map(v=>v.id)),[]);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.close();
     }
   }
