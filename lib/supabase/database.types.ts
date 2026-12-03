@@ -127,14 +127,14 @@ isOneToOne: true
                   ]
                 },"tenants": {
                   Row: {
-                    "active": boolean,"id": string,"name": string,"slug": string
+                    "active": boolean,"id": string,"name": string,"profile": Json | null,"slug": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"id"?: string,"name": string,"slug": string
+                    "active"?: boolean,"id"?: string,"name": string,"profile"?: Json | null,"slug": string
                   }
                   Update: {
-                    "active"?: boolean,"id"?: string,"name"?: string,"slug"?: string
+                    "active"?: boolean,"id"?: string,"name"?: string,"profile"?: Json | null,"slug"?: string
                   }
                   Relationships: [
                     
