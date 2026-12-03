@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { reviewCapture } from "./review-capture.mjs";
 import { createRequire } from "node:module";
 import { chromium } from "playwright";
 
@@ -29,10 +29,7 @@ try {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       const issues = await page.evaluate(async () => (await window.axe.run()).violations.map(v => v.id));
       assert.deepEqual(issues, []);
-      if (process.env.DEMO_SCREENSHOTS) {
-        await mkdir(process.env.DEMO_SCREENSHOTS, { recursive: true });
-        await page.screenshot({ path: process.env.DEMO_SCREENSHOTS + "/" + width + "-" + venueSlug + "-" + stage + ".png", fullPage: true });
-      }
+      await reviewCapture(page, process.env.DEMO_SCREENSHOTS, width + "-" + venueSlug + "-" + stage);
     }
     assert.equal((await page.goto(origin + "/demo", { waitUntil: "networkidle" })).status(), 200);
     await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
@@ -40,7 +37,11 @@ try {
     for (const [index, slug, guests] of [[0, "moss-and-millet", 9], [1, "plum-parlour", 7]]) {
       venueSlug = slug;
       await page.getByLabel("Venue").selectOption(String(index));
-      await inspect("inquiry");
+      await page.evaluate(() => scrollTo(0, 0));
+      await inspect("arrival");
+      const options = await page.getByLabel("Guests").locator("option").allTextContents();
+      const max = index === 0 ? 24 : 16;
+      assert.deepEqual(options, Array.from({ length: max - guests + 2 }, (_, i) => String(guests - 1 + i)));
       await page.getByRole("link", { name: "Try a group inquiry" }).focus();
       await page.keyboard.press("Enter");
       await page.keyboard.press("Tab");
@@ -48,6 +49,7 @@ try {
       await page.keyboard.press("ArrowDown");
       await page.keyboard.press("Tab");
       await page.keyboard.press("ArrowDown");
+      await inspect("form");
       await page.keyboard.press("Tab");
       await page.keyboard.press("Enter");
       await page.getByRole("heading", { name: "Simulated receipt" }).waitFor();

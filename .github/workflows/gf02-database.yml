@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'supabase/**'
+      - 'docs/release-candidate.md'
+      - 'tests/browser/inquiry.mjs'
+      - 'tests/integration/release-inquiry.sh'
       - 'lib/notifications/**'
       - 'app/api/notifications/**'
       - 'tests/integration/delivery-lifecycle.mjs'
@@ -73,3 +76,9 @@ jobs:
       - name: Verify dashboard against local Auth, PostgREST and PostgreSQL
         timeout-minutes: 5
         run: node tests/integration/dashboard.mjs
+      - name: Verify public inquiry validation and receipt against the disposable database
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+        run: |
+          pnpm build
+          bash tests/integration/release-inquiry.sh

@@ -1,12 +1,17 @@
 // Run only against the configured loopback fixture described in tests/integration/README.md.
 import assert from "node:assert/strict";
-import { join } from "node:path";
+import { createRequire } from "node:module";
+import { reviewCapture } from "./review-capture.mjs";
 import { chromium } from "playwright";
+
+const require = createRequire(import.meta.url);
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 async function exercise(width) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   const capture = async state => {
-    if (process.env.INQUIRY_CAPTURE_DIR) await page.screenshot({ fullPage: true, path: join(process.env.INQUIRY_CAPTURE_DIR, width + "-" + state + ".png") });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.deepEqual(await page.evaluate(async () => (await window.axe.run()).violations.map(v => v.id)), []);
+    await reviewCapture(page, process.env.INQUIRY_CAPTURE_DIR, width + "-" + state);
   };
   const external = [];
   let simulateFailure = true;
@@ -28,7 +33,8 @@ async function exercise(width) {
   await page.goto("http://127.0.0.1:3105/r/moss-and-millet");
   const email = page.getByLabel("Email", { exact: true });
   const button = page.getByRole("button", { name: "Send inquiry" });
-  await page.waitForFunction(() => !document.querySelector("form button")?.disabled);
+  await page.locator("form button:enabled").waitFor();
+  await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
   await capture("initial");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
@@ -56,6 +62,11 @@ async function exercise(width) {
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Send inquiry" }).click();
   await page.getByText("We could not accept your inquiry.", { exact: false }).waitFor();
+  assert.equal(await email.inputValue(), "browser@example.invalid");
+  assert.equal(await page.getByLabel("Guests", { exact: true }).inputValue(), "12");
+  assert.equal(await page.getByLabel("Requested date").inputValue(), "2099-06-01");
+  assert.ok(await page.getByRole("checkbox").isChecked());
+  await capture("retry");
   // More failed proofs than the admission ceiling must leave room for a verified inquiry.
   for (let i = 0; i < 21; i++) {
     const denied = await page.request.post("http://127.0.0.1:3105/r/moss-and-millet/inquiry", {
