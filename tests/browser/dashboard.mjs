@@ -49,15 +49,15 @@ try {
         status = "in_progress";
         await page.getByLabel("Inquiry status").selectOption("closed");
         await page.getByRole("button",{name:"Save status"}).click();
-        await page.getByRole("alert").waitFor();
-        assert.ok(await page.getByRole("alert").evaluate(el=>el===document.activeElement));
+        await page.locator("form").getByRole("alert").waitFor();
+        assert.ok(await page.locator("form").getByRole("alert").evaluate(el=>el===document.activeElement));
       } else if (view === "error") {
         await page.getByRole("button",{name:"Refresh status"}).click();
         await page.getByText("Current status loaded.").waitFor();
         assert.equal(await page.getByLabel("Inquiry status").inputValue(),"in_progress");
         await page.getByRole("button",{name:"Add note"}).click();
-        await page.getByRole("alert").waitFor();
-        assert.ok(await page.getByRole("alert").evaluate(el=>el===document.activeElement));
+        await page.locator("form").getByRole("alert").waitFor();
+        assert.ok(await page.locator("form").getByRole("alert").evaluate(el=>el===document.activeElement));
         assert.equal(await page.getByLabel(/New note/).inputValue(),"Please confirm the seating plan.");
       } else {
         await page.getByRole("button",{name:"Add note"}).click();
