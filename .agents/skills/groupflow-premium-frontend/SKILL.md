@@ -1,0 +1,13 @@
+---
+name: groupflow-premium-frontend
+description: Design and implement GroupFlow venue themes, group booking pages, photo personalization, galleries, and accessible motion. Use for visual frontend or demo changes.
+---
+
+1. Read AGENTS.md and the approved issue. Open the existing visual shell, tokens and fixtures first. Keep one shell and typed theme configuration. Reuse shared primitives; add an accessible component from the official shadcn registry only when the existing implementation cannot cover the interaction cleanly.
+2. Start with one strong photograph, the venue name, an immediately legible offer and one clear next action. Integrate the form into the page; do not make room discovery or motion a prerequisite to submitting it. Keep navigation keyboard-friendly and avoid galleries when a static grid is clearer.
+3. For each fixture, record image rights/provenance, crop/focal point, background and accent tokens, typography and scene labels. Use only synthetic or authorized imagery; default to synthetic in public tests. Do not send venue images to an external provider. Preserve venue fidelity and allow a manual override of automatic palette suggestions. Never copy a reference site's assets or identity.
+4. CSS first: one restrained hero movement using transform/opacity, at most three layers, no continuous scroll handler, stable text and CTA. With reduced motion or unsupported enhancement, show a fully functional static hero. Add Motion only for a proven sequencing or interaction gap. Try a swipeable gallery only if users need it; preserve scrolling, focus, buttons and position labels.
+5. Treat 2.5D depth maps and short offline video as separate experiments. Compare both against a static hero; judge fidelity and benefit before integration. Keep a static poster; do not autoplay video on mobile or when reduced motion is requested. Review code and model-weight licenses separately. No WebGL or remote inference by default.
+6. Before adopting external code, record exact source tag/commit, license/attribution, compatibility, maintenance, security, cost and size impact. Inspect the smallest useful component, not a whole repository. Add no paid service or account requirement.
+
+References: [shadcn registry](https://ui.shadcn.com/docs/registry), [Lucide](https://github.com/lucide-icons/lucide/blob/main/LICENSE), [Motion accessibility](https://motion.dev/docs/react-accessibility), [Embla](https://www.embla-carousel.com/guides/accessibility/), [W3C reduced motion](https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html). References are not dependencies; report actual reuse.
