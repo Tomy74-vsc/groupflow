@@ -97,9 +97,10 @@ try {
         else {
           await control.focus();
           await page.keyboard.press("Space");
-          assert.ok(await control.evaluate(el => el.matches(":focus-visible") && getComputedStyle(el).outlineStyle !== "none"));
         }
-        assert.equal(await page.getByRole("button", { name: "Sélectionné · " + name, exact: true }).getAttribute("aria-pressed"), "true");
+        const selected = page.getByRole("button", { name: "Sélectionné · " + name, exact: true });
+        assert.equal(await selected.getAttribute("aria-pressed"), "true");
+        if (!mobile) assert.ok(await selected.evaluate(el => el.matches(":focus-visible") && getComputedStyle(el).outlineStyle !== "none"));
       };
       await page.getByRole("link", { name: "Choisir un espace" }).click();
       await capture("espaces");
