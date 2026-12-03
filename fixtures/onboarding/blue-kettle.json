@@ -1,0 +1,19 @@
+{
+  "id": "84385505-a614-41cc-b9ef-000000000002",
+  "slug": "blue-kettle",
+  "name": "Blue Kettle",
+  "active": true,
+  "profile": {
+    "description": "Share a pot of tea and a selection of small pastries.",
+    "monogram": "BK",
+    "image": "table",
+    "palette": "marine",
+    "typography": "sans",
+    "groupSettings": {
+      "minGuests": 8,
+      "maxGuests": 24,
+      "minimumNoticeDays": 2,
+      "diningStyle": "Afternoon tea"
+    }
+  }
+}

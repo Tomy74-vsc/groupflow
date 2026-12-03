@@ -22,7 +22,7 @@ export function GroupDiningShell({ page, banner = "Group dining", children, pres
 }) {
   const { branding, description, groupSettings } = page;
   return (
-    <div className={`min-h-screen ${presentation?.surface ?? palettes[branding.palette]}`}>
+    <div className={`min-h-screen ${presentation?.surface || palettes[branding.palette]}`}>
       <a href="#group-details" className="sr-only focus:not-sr-only focus:absolute focus:m-2 focus:bg-white focus:p-3 focus:outline-2">
         Skip to group details
       </a>
@@ -33,7 +33,7 @@ export function GroupDiningShell({ page, banner = "Group dining", children, pres
         </div>
         <div className={presentation ? "grid items-start gap-6 py-8 md:grid-cols-[3fr_2fr] md:gap-16 md:py-12" : "grid gap-12 py-14 md:grid-cols-[3fr_2fr] md:gap-16 lg:py-24"}>
           <header>
-            <h1 className={`text-balance font-serif text-6xl leading-tight lg:text-8xl ${presentation?.typography ?? ""}`}>{branding.name}</h1>
+            <h1 className={`text-balance break-words text-6xl leading-tight lg:text-8xl ${presentation?.typography ?? "font-serif"}`}>{branding.name}</h1>
             <p className="mt-6 max-w-prose text-lg leading-relaxed">{description}</p>
             {presentation?.action}
           </header>
@@ -42,7 +42,7 @@ export function GroupDiningShell({ page, banner = "Group dining", children, pres
             <h2 id="details-title" className={`font-serif text-3xl ${presentation ? "mt-4" : ""}`}>Plan your gathering</h2>
             <dl className="mt-6 space-y-4">
               <div><dt className="text-sm">Party size</dt><dd className="font-semibold">{groupSettings.minGuests}–{groupSettings.maxGuests} guests</dd></div>
-              <div><dt className="text-sm">Minimum notice</dt><dd className="font-semibold">{groupSettings.minimumNoticeDays} days</dd></div>
+              <div><dt className="text-sm">Minimum notice</dt><dd className="font-semibold">{groupSettings.minimumNoticeDays} {groupSettings.minimumNoticeDays === 1 ? "day" : "days"}</dd></div>
               <div><dt className="text-sm">Dining style</dt><dd className="font-semibold">{groupSettings.diningStyle}</dd></div>
             </dl>
           </section>

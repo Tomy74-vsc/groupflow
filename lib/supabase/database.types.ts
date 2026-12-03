@@ -25,6 +25,26 @@ isOneToOne: false
       referencedColumns: ["tenant_id","id"]
     }
                   ]
+                },"establishment_presentations": {
+                  Row: {
+                    "presentation": NonNullable<Json>,"tenant_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "presentation": NonNullable<Json>,"tenant_id": string
+                  }
+                  Update: {
+                    "presentation"?: NonNullable<Json>,"tenant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "establishment_presentations_tenant_id_fkey"
+      columns: ["tenant_id"]
+isOneToOne: true
+      referencedRelation: "tenants"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"inquiries": {
                   Row: {
                     "contact_email": string,"created_at": string,"id": string,"party_size": number,"request_key": string,"requested_date": string,"status": Database["public"]['Enums']["inquiry_status"],"tenant_id": string

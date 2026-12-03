@@ -1,0 +1,19 @@
+{
+  "id": "84385505-a614-41cc-b9ef-000000000001",
+  "slug": "cedar-room",
+  "name": "Cedar Room",
+  "active": true,
+  "profile": {
+    "description": "Gather for a seasonal meal around a shared table.",
+    "monogram": "CR",
+    "image": "table",
+    "palette": "juniper",
+    "typography": "serif",
+    "groupSettings": {
+      "minGuests": 4,
+      "maxGuests": 12,
+      "minimumNoticeDays": 1,
+      "diningStyle": "Seasonal sharing plates"
+    }
+  }
+}
