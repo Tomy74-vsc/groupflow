@@ -99,7 +99,7 @@ try {
           await page.keyboard.press("Space");
           assert.ok(await control.evaluate(el => el.matches(":focus-visible") && getComputedStyle(el).outlineStyle !== "none"));
         }
-        assert.equal(await control.getAttribute("aria-pressed"), "true");
+        assert.equal(await page.getByRole("button", { name: "Sélectionné · " + name, exact: true }).getAttribute("aria-pressed"), "true");
       };
       await page.getByRole("link", { name: "Choisir un espace" }).click();
       await capture("espaces");

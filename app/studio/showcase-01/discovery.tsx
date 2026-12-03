@@ -6,8 +6,9 @@ import { offers, rooms, type OfferId, type RoomId } from "./catalogue";
 import s from "./discovery.module.css";
 
 function Choice({ name, active, onChoose }: { name: string; active: boolean; onChoose: () => void }) {
-  return <button type="button" className={s.choice} aria-label={`Choisir · ${name}`} aria-pressed={active} onClick={onChoose}>
-    <span aria-hidden="true">{active ? "✓" : "+"}</span>{active ? "Sélectionné" : "Choisir"}
+  const label = active ? "Sélectionné" : "Choisir";
+  return <button type="button" className={s.choice} aria-label={`${label} · ${name}`} aria-pressed={active} onClick={onChoose}>
+    <span aria-hidden="true">{active ? "✓" : "+"}</span>{label}
   </button>;
 }
 
