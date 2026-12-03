@@ -25,3 +25,22 @@ it("requires successful verification for the configured hostname and action", as
     expect(send).toHaveBeenCalledOnce();
   }
 });
+
+it("bounds pending and total verifier calls and recovers after the window", async () => {
+  const { verifyWithLimit } = await import("../lib/inquiry/server");
+  vi.useFakeTimers();
+  try {
+    let finish!: (valid: boolean) => void;
+    const waiting = new Promise<boolean>(resolve => { finish = resolve; });
+    const pending = Array.from({ length: 8 }, () => verifyWithLimit(() => waiting));
+    const check = vi.fn(async () => true);
+    expect(await verifyWithLimit(check)).toBe(429);
+    expect(check).not.toHaveBeenCalled();
+    finish(false);
+    expect(await Promise.all(pending)).toEqual(Array(8).fill(422));
+    for (let i = 8; i < 120; i++) expect(await verifyWithLimit(check)).toBe(200);
+    expect(await verifyWithLimit(check)).toBe(429);
+    vi.advanceTimersByTime(60_000);
+    expect(await verifyWithLimit(check)).toBe(200);
+  } finally { vi.useRealTimers(); }
+});

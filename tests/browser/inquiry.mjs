@@ -1,9 +1,13 @@
 // Run only against the configured loopback fixture described in tests/integration/README.md.
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { chromium } from "playwright";
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
-try {
-  const page = await browser.newPage();
+async function exercise(width) {
+  const page = await browser.newPage({ viewport: { width, height: 900 } });
+  const capture = async state => {
+    if (process.env.INQUIRY_CAPTURE_DIR) await page.screenshot({ fullPage: true, path: join(process.env.INQUIRY_CAPTURE_DIR, width + "-" + state + ".png") });
+  };
   const external = [];
   let simulateFailure = true;
   await page.route("**/*", route => {
@@ -22,12 +26,39 @@ try {
     return route.abort();
   });
   await page.goto("http://127.0.0.1:3105/r/moss-and-millet");
+  const email = page.getByLabel("Email", { exact: true });
+  const button = page.getByRole("button", { name: "Send inquiry" });
+  await page.waitForFunction(() => !document.querySelector("form button")?.disabled);
+  await capture("initial");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  assert.equal(await email.evaluate(el => el === document.activeElement && getComputedStyle(el).outlineStyle !== "none"), true);
+  for (const id of ["inquiry-email","inquiry-guests","inquiry-date"]) {
+    assert.ok(await page.locator("#" + id).evaluate(el =>
+      parseFloat(getComputedStyle(el).borderTopWidth) >= 1 && el.clientWidth >= el.parentElement.clientWidth - 4));
+  }
+  await page.keyboard.press("Tab");
+  assert.equal(await page.locator(":focus").getAttribute("id"), "inquiry-guests");
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await page.getByText("Enter a valid email address.").waitFor();
+  assert.equal(await page.locator(":focus").getAttribute("id"), "inquiry-email");
+  assert.equal(await page.locator('[aria-invalid="true"][aria-describedby]').count(), 4);
+  await capture("error");
   await page.getByLabel("Email", { exact: true }).fill("browser@example.invalid");
   await page.getByLabel("Guests", { exact: true }).fill("12");
   await page.getByLabel("Requested date").fill("2099-06-01");
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Send inquiry" }).click();
   await page.getByText("We could not accept your inquiry.", { exact: false }).waitFor();
+  // More failed proofs than the admission ceiling must leave room for a verified inquiry.
+  for (let i = 0; i < 21; i++) {
+    const denied = await page.request.post("http://127.0.0.1:3105/r/moss-and-millet/inquiry", {
+      data: { email: "fixture@example.invalid", guests: 12, date: "2099-06-01", consent: true,
+        website: "", key: crypto.randomUUID(), token: "invalid" },
+    });
+    assert.equal(denied.status(), 422);
+  }
   const response = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/inquiry"));
   await page.getByRole("button", { name: "Send inquiry" }).click();
   const accepted = await response;
@@ -42,6 +73,10 @@ try {
     assert.equal(retry.status(), expected);
   }
   await page.getByText("Your inquiry was received.").waitFor();
+  assert.equal(await page.locator(":focus").innerText(), "Your inquiry was received.");
+  await capture("receipt");
   assert.deepEqual(external, []);
+  await page.close();
   console.log("PASS configured form through local API");
-} finally { await browser.close(); }
+}
+try { for (const width of [375, 1280]) await exercise(width); } finally { await browser.close(); }

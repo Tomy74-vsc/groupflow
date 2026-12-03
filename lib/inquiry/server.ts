@@ -34,6 +34,23 @@ export async function activeIntake(slug: string, url: string) {
   } catch { return false; }
 }
 
+// Bound verifier work per server process. Failed proofs never reach the database admission counter.
+let verificationWindowEnds = 0;
+let started = 0;
+let inFlight = 0;
+export async function verifyWithLimit(check: () => Promise<boolean>) {
+  const now = Date.now();
+  if (now >= verificationWindowEnds) {
+    verificationWindowEnds = now + 60_000;
+    started = 0;
+  }
+  if (started >= 120 || inFlight >= 8) return 429;
+  started++;
+  inFlight++;
+  try { return await check() ? 200 : 422; }
+  finally { inFlight--; }
+}
+
 export async function submit(slug: string, input: unknown) {
   const config = configuration(slug);
   if (!config) return 404;
@@ -42,12 +59,12 @@ export async function submit(slug: string, input: unknown) {
   const { email, guests, date, key, token } = parsed.data;
   const today = new Date().toISOString().slice(0, 10);
   if (date < today) return 422;
+  const proofStatus = await verifyWithLimit(() => verify(token, config));
+  if (proofStatus !== 200) return proofStatus;
   const db = database(config.url);
-  const [attempt] = await db`select inquiry_private.reserve(${slug}) as allowed`;
-  if (!attempt.allowed) return 429;
-  if (!await verify(token, config)) return 422;
   const digest = createHash("sha256").update(token).digest("hex");
   const qualified = qualifies(guests, date, today, config.settings);
-  const [result] = await db`select inquiry_private.submit(${slug}, ${key}, ${email}, ${guests}, ${date}, ${digest}, ${qualified}) as accepted`;
-  return result.accepted ? 200 : 409;
+  const [result] = await db`select inquiry_private.submit(${slug}, ${key}, ${email}, ${guests}, ${date}, ${digest}, ${qualified}) as outcome`;
+  if (result.outcome === "limited") return 429;
+  return result.outcome === "accepted" ? 200 : 409;
 }
