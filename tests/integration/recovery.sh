@@ -101,6 +101,13 @@ SQL
 }
 snapshot before "${src[@]}"
 pg_dump "${src[@]}" "${schemas[@]}" --format=custom --file="$work/application.dump"
+# pg_dump treats PUBLIC USAGE on the public schema as an initdb baseline.
+# Supabase reset recreates that schema; capture the source baseline explicitly.
+sql "${src[@]}" > "$work/public-baseline.sql" <<'SQL'
+select format('set role %I; grant usage on schema public to public; reset role;',pg_get_userbyid(grantor))
+from pg_namespace n cross join lateral aclexplode(coalesce(nspacl,acldefault('n',nspowner)))
+where nspname='public' and grantee=0 and privilege_type='USAGE';
+SQL
 pg_dumpall -h /var/run/postgresql -U supabase_admin --roles-only --no-role-passwords > "$work/roles.sql"
 initdb -D "$work/data" -U "$bootstrap" -A trust --no-locale --encoding=UTF8 > /dev/null
 pg_ctl -D "$work/data" -l "$work/server.log" -o "-k $work -p 55432 -c listen_addresses=''" -w start >/dev/null
@@ -111,9 +118,8 @@ create schema extensions;
 create extension if not exists pgcrypto with schema extensions;
 create extension if not exists "uuid-ossp" with schema extensions;
 SQL
-# initdb supplied the initial public schema and its built-in ACL. The dump
-# records changes relative to that baseline. Restore directly into this fresh DB.
-pg_restore "${dst[@]}" --exit-on-error --single-transaction "$work/application.dump"
+pg_restore "${dst[@]}" --clean --if-exists --exit-on-error --single-transaction "$work/application.dump"
+sql "${dst[@]}" -f "$work/public-baseline.sql" >/dev/null
 snapshot after "${dst[@]}"
 cmp -s "$work/before.schema" "$work/after.schema" || { echo 'Object definitions differ'; exit 1; }
 if ! cmp -s "$work/before.grants" "$work/after.grants"; then
