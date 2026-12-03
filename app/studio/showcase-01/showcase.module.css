@@ -26,7 +26,7 @@
 .hero::before {
   z-index: -1;
   content: "";
-  background: radial-gradient(ellipse 56% 46% at 24% 72%, #1d171477 30%, transparent 100%),
+  background: radial-gradient(ellipse 56% 48% at 24% 63%, #1d171499 30%, transparent 100%),
     linear-gradient(180deg, #1d1714da, transparent 25%, transparent 45%, #1d1714ed),
     linear-gradient(90deg, #1d17149c, transparent 75%);
 }
@@ -64,7 +64,7 @@
 .preview p { margin: 12px 0; }
 .preview a { display: inline-flex; align-items: center; min-height: 44px; margin-right: 24px; text-decoration: underline; color: var(--amber); }
 @media (max-width: 720px) {
-  .hero::before { background: linear-gradient(180deg, #1d1714dd, transparent 22%, #1d1714aa 43%, #1d1714cf 68%, var(--ink)); }
+  .hero::before { background: linear-gradient(180deg, #1d1714dd, transparent 20%, #1d1714bc 35%, #1d1714cf 68%, var(--ink)); }
   .header { padding: 13px 0; }
   .desktopLinks { display: none; }
   .menu { display: block; }
