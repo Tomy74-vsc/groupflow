@@ -42,11 +42,6 @@ jobs:
           supabase test db
           supabase gen types typescript --schema public > "$RUNNER_TEMP/database.types.ts"
           test -s "$RUNNER_TEMP/database.types.ts"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: public-database-types
-          path: ${{ runner.temp }}/database.types.ts
-          retention-days: 1
       - name: Compare committed database types
         run: |
           committed=lib/supabase/database.types.ts

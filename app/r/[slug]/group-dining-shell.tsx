@@ -42,7 +42,7 @@ export function GroupDiningShell({ page, banner = "Group dining", children, pres
             <h2 id="details-title" className={`font-serif text-3xl ${presentation ? "mt-4" : ""}`}>Plan your gathering</h2>
             <dl className="mt-6 space-y-4">
               <div><dt className="text-sm">Party size</dt><dd className="font-semibold">{groupSettings.minGuests}–{groupSettings.maxGuests} guests</dd></div>
-              <div><dt className="text-sm">Minimum notice</dt><dd className="font-semibold">{groupSettings.minimumNoticeDays} days</dd></div>
+              <div><dt className="text-sm">Minimum notice</dt><dd className="font-semibold">{groupSettings.minimumNoticeDays} {groupSettings.minimumNoticeDays === 1 ? "day" : "days"}</dd></div>
               <div><dt className="text-sm">Dining style</dt><dd className="font-semibold">{groupSettings.diningStyle}</dd></div>
             </dl>
           </section>

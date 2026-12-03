@@ -27,14 +27,14 @@ isOneToOne: false
                   ]
                 },"establishment_presentations": {
                   Row: {
-                    "presentation": Json,"tenant_id": string
+                    "presentation": NonNullable<Json>,"tenant_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "presentation": Json,"tenant_id": string
+                    "presentation": NonNullable<Json>,"tenant_id": string
                   }
                   Update: {
-                    "presentation"?: Json,"tenant_id"?: string
+                    "presentation"?: NonNullable<Json>,"tenant_id"?: string
                   }
                   Relationships: [
                     {
