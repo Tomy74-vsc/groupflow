@@ -58,13 +58,17 @@ try {
   const api = origin + "/dashboard/data";
   const read = query => page.request.get(api+"?"+new URLSearchParams(query));
   const write = data => page.request.post(api,{headers:{Origin:origin},data});
+  stage = "signed-out read";
   assert.equal((await read({tenant:north})).status(),401);
+  stage = "signed-out same-origin write";
   assert.equal((await write({tenant:north,inquiry:other,kind:"note",value:"Denied"})).status(),401);
+  stage = "sign-in and establishment selection";
   await page.goto(origin + "/dashboard/login");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button",{name:"Sign in"}).click();
   await page.getByRole("link",{name:"Juniper Hall"}).click();
+  stage = "first inbox navigation";
   await page.getByRole("link",{name:"Next"}).click();
   await page.getByRole("link",{name:"Previous"}).waitFor();
   stage = "near-expiry SSR cookie rotation";

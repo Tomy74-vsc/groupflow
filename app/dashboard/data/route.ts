@@ -36,7 +36,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (request.headers.get("origin") !== new URL(request.url).origin) return json(null, 403);
+  // Next normalizes loopback aliases in request.url. Host retains the browser-facing authority.
+  const expectedOrigin = new URL(request.url).protocol + "//" + request.headers.get("host");
+  if (request.headers.get("origin") !== expectedOrigin) return json(null, 403);
   if (request.headers.get("content-type") !== "application/json") return json(null, 415);
   const reader = request.body?.getReader();
   if (!reader) return json(null, 400);
