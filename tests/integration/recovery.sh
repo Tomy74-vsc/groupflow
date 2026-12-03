@@ -87,11 +87,12 @@ pg_restore "${dst[@]}" --clean --if-exists --exit-on-error --single-transaction 
 snapshot after "${dst[@]}"
 if ! cmp -s "$work/before.schema" "$work/after.schema"; then
   # Report only object categories and DDL verbs, never definitions or row values.
-  diff --old-line-format='old %L' --new-line-format='new %L' --unchanged-line-format='' \
-    "$work/before.schema" "$work/after.schema" > "$work/schema.diff" || true
-  awk -F '\t' '{ split($1,h,"; "); split($3,cmd," "); type=h[2]; sub(/^Type: /,"",type);
+  diff -U 0 "$work/before.schema" "$work/after.schema" > "$work/schema.diff" || true
+  awk -F '\t' '/^[-+]-- Name: / {
+    split($1,h,"; "); split($3,cmd," "); type=h[2]; sub(/^Type: /,"",type);
     verb=cmd[1]; if(verb !~ /^(ALTER|CREATE|DROP|GRANT|REVOKE|SET|COMMENT)$/) verb="definition";
-    print substr($1,1,3),type,verb }' "$work/schema.diff" | sort | uniq -c
+    print substr($1,1,1),type,h[3],verb }
+    /^[-+]\t/ { print substr($1,1,1),"dump preamble", $2 }' "$work/schema.diff" | sort | uniq -c
   echo 'Schema/ACL comparison failed'
   exit 1
 fi
