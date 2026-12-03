@@ -25,7 +25,7 @@ export default function Showcase01() {
       <div className={styles.copy}>
         <p className={styles.eyebrow}>Les Heures dorées</p>
         <h1>Le soir prend <em>une autre allure.</em></h1>
-        <a className={styles.cta} href="#demande">Parler de mon événement <span aria-hidden="true">↗</span></a>
+        <a className={styles.cta} href="#demande">Parler de mon événement <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 15 15 3M5 3h10v10" /></svg></a>
       </div>
       <span className={styles.credit}>Maison fictive · Illustration provisoire</span>
     </div>

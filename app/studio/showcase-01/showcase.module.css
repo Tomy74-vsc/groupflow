@@ -55,7 +55,6 @@
 .copy em { display: block; color: var(--paper); }
 .cta { display: inline-flex; align-items: center; justify-content: space-between; gap: 32px; min-height: 50px; padding: 12px 20px; color: var(--ink); background: var(--amber); font-size: 15px; font-weight: 600; }
 .cta:hover { background: var(--paper); }
-.cta span { font-size: 20px; }
 .credit { position: absolute; right: var(--gutter); bottom: 17px; color: var(--amber); font-size: 12px; }
 .preview { display: none; padding: 34px max(24px, 5vw); border-top: 1px solid var(--amber); }
 .preview:target { display: block; }
