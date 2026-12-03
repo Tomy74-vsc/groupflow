@@ -24,6 +24,10 @@ try {
         blocked.push([request.method(), request.url()]);
         return route.abort();
       });
+      const mediaTransfers = [];
+      page.on("response", result => {
+        if (result.url().endsWith(".webp")) mediaTransfers.push(result.url());
+      });
       const response = await page.goto(origin + "/studio/showcase-01");
       assert.equal(response.status(), 200);
       const title = page.getByRole("heading", { name: "Le soir prend une autre allure." });
@@ -83,6 +87,47 @@ try {
       await cta.click();
       await page.getByText("Vous êtes dans une simulation.", { exact: false }).waitFor();
       await checkAxe();
+      const recap = page.getByRole("status");
+      assert.equal(await recap.getByText("À définir").count(), 2);
+      assert.equal(await page.locator("#demande").evaluate(el => el === document.activeElement), true);
+      const capture = name => reviewCapture(page, process.env.CAPTURE_DIR, `showcase-01-${width}x${height}-${reducedMotion}-${name}`);
+      const choose = async name => {
+        const control = page.getByRole("button", { name: "Choisir · " + name, exact: true });
+        if (mobile) await control.tap();
+        else {
+          await control.focus();
+          await page.keyboard.press("Space");
+        }
+        const selected = page.getByRole("button", { name: "Sélectionné · " + name, exact: true });
+        assert.equal(await selected.getAttribute("aria-pressed"), "true");
+        if (!mobile) assert.ok(await selected.evaluate(el => el.matches(":focus-visible") && getComputedStyle(el).outlineStyle !== "none"));
+      };
+      await page.getByRole("link", { name: "Choisir un espace" }).click();
+      await capture("espaces");
+      assert.deepEqual(await page.locator("#espaces img").evaluateAll(images => images.map(img => img.loading)), ["lazy", "lazy"]);
+      await choose("Salle des voûtes");
+      await page.getByRole("link", { name: "Découvrir les offres" }).click();
+      await capture("offres");
+      await choose("Dîner sous les voûtes");
+      await page.getByRole("link", { name: "Rejoindre la demande simulée" }).click();
+      assert.match(await recap.innerText(), /Salle des voûtes/);
+      assert.match(await recap.innerText(), /Dîner sous les voûtes/);
+      await page.getByRole("link", { name: "Choisir un espace" }).click();
+      const salon = page.locator("#espaces article").last();
+      await salon.scrollIntoViewIfNeeded();
+      await capture("salon");
+      await choose("Salon grenat");
+      assert.equal(await page.getByRole("button", { name: /Salle des voûtes/ }).getAttribute("aria-pressed"), "false");
+      assert.match(await recap.innerText(), /Dîner sous les voûtes/);
+      await choose("Apéritif de maison");
+      assert.equal(await page.getByRole("button", { name: /Dîner sous les voûtes/ }).getAttribute("aria-pressed"), "false");
+      await page.getByRole("link", { name: "Rejoindre la demande simulée" }).click();
+      assert.match(await recap.innerText(), /Salon grenat/);
+      assert.match(await recap.innerText(), /Apéritif de maison/);
+      await capture("demande");
+      await checkAxe();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      assert.equal(mediaTransfers.filter(url => url.endsWith("maison-aurele-hero.webp")).length, 1);
       assert.deepEqual(blocked, []);
       console.log(width, height, reducedMotion, { titleY: heading.y, offerY: description.y, ctaY: rect.y, ctaBottom: rect.y + rect.height });
       await page.close();
