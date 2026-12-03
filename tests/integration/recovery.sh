@@ -43,7 +43,13 @@ SQL
 snapshot() {
   local prefix=$1
   shift
-  pg_dump "$@" "${schemas[@]}" --schema-only --restrict-key=GF10Fixture > "$work/$prefix.schema"
+  # Restoring assigns new catalog OIDs, which can change the TOC order. Compare
+  # every definition by its pg_dump header, keeping the SQL order within each object.
+  pg_dump "$@" "${schemas[@]}" --schema-only --restrict-key=GF10Fixture |
+    awk '/^-- Name: / { object=$0; line=0 }
+         /^-- PostgreSQL database dump complete/ { object="footer"; line=0 }
+         NF && $0!="--" { printf "%s\t%08d\t%s\n",object,++line,$0 }' |
+    LC_ALL=C sort > "$work/$prefix.schema"
   sql "$@" > "$work/$prefix.rows" <<'SQL'
 select format('select %L,count(*),md5(coalesce(string_agg(md5(to_jsonb(t)::text), %L order by md5(to_jsonb(t)::text)),%L)) from %I.%I t',
   schemaname||'.'||tablename,'','',schemaname,tablename)
@@ -79,7 +85,16 @@ create extension if not exists "uuid-ossp" with schema extensions;
 SQL
 pg_restore "${dst[@]}" --clean --if-exists --exit-on-error --single-transaction "$work/application.dump"
 snapshot after "${dst[@]}"
-cmp -s "$work/before.schema" "$work/after.schema" || { echo 'Schema/ACL comparison failed'; exit 1; }
+if ! cmp -s "$work/before.schema" "$work/after.schema"; then
+  # Report only object categories and DDL verbs, never definitions or row values.
+  diff --old-line-format='old %L' --new-line-format='new %L' --unchanged-line-format='' \
+    "$work/before.schema" "$work/after.schema" > "$work/schema.diff" || true
+  awk -F '\t' '{ split($1,h,"; "); split($3,cmd," "); type=h[2]; sub(/^Type: /,"",type);
+    verb=cmd[1]; if(verb !~ /^(ALTER|CREATE|DROP|GRANT|REVOKE|SET|COMMENT)$/) verb="definition";
+    print substr($1,1,3),type,verb }' "$work/schema.diff" | sort | uniq -c
+  echo 'Schema/ACL comparison failed'
+  exit 1
+fi
 cmp -s "$work/before.rows" "$work/after.rows" || { echo 'Row/count/role comparison failed'; exit 1; }
 sql "${dst[@]}" <<'SQL'
 -- Exercise a subject export and scoped erasure on the recovered copy.
