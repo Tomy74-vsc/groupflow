@@ -22,7 +22,7 @@
   padding: 0 var(--gutter);
 }
 .art, .hero::before { position: absolute; inset: 0; z-index: -2; }
-.art { background: var(--ink) url("/showcase-01/voutes.svg") center / cover no-repeat; }
+.art { object-fit: cover; object-position: 48% center; }
 .hero::before {
   z-index: -1;
   content: "";

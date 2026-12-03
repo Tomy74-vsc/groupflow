@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { Metadata } from "next";
 import { Navigation } from "./navigation";
 import styles from "./showcase.module.css";
@@ -17,7 +18,7 @@ export default function Showcase01() {
   return <main className={styles.showcase} lang="fr">
     <a className={styles.skip} href="#demande">Aller à la demande simulée</a>
     <div className={styles.hero} id="maison" tabIndex={-1}>
-      <div className={styles.art} aria-hidden="true" />
+      <Image className={styles.art} src="/showcase-01/maison-aurele-hero.webp" alt="Une table dressée à la lueur des bougies, sous les voûtes de la maison." fill preload unoptimized />
       <header className={styles.header}>
         <span className={styles.brand}>Maison Aurèle</span>
         <Navigation />
@@ -27,7 +28,7 @@ export default function Showcase01() {
         <h1>Le soir prend <em>une autre allure.</em></h1>
         <a className={styles.cta} href="#demande">Parler de mon événement <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 15 15 3M5 3h10v10" /></svg></a>
       </div>
-      <span className={styles.credit}>Maison fictive · Illustration provisoire</span>
+      <span className={styles.credit}>Maison Aurèle · Scène fictive</span>
     </div>
     {previews.map(({ id, title, detail }) => <section key={id} id={id} tabIndex={-1} aria-labelledby={id + "-titre"} className={styles.preview}>
       <h2 id={id + "-titre"}>{title}</h2><p>{detail}</p>

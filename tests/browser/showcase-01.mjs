@@ -28,7 +28,12 @@ try {
       assert.equal(response.status(), 200);
       await page.getByRole("heading", { name: "Le soir prend une autre allure." }).waitFor();
       const cta = page.locator("main > div").getByRole("link", { name: action, exact: true }).last();
-      const art = page.locator('[aria-hidden="true"]').first();
+      const art = page.getByRole("img", { name: /sous les voûtes/ });
+      const dimensions = await art.evaluate(async image => {
+        await image.decode();
+        return [new URL(image.currentSrc).pathname, image.naturalWidth, image.naturalHeight];
+      });
+      assert.deepEqual(dimensions, ["/showcase-01/maison-aurele-hero.webp", 1360, 907]);
       const animation = await art.evaluate(el => getComputedStyle(el).animationName);
       assert.equal(animation === "none", reducedMotion === "reduce");
       await art.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
