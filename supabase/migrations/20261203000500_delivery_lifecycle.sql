@@ -32,7 +32,7 @@ create trigger suspend_notifications after update of active on public.tenants
 delete from inquiry_private.proofs p where not exists (select from public.tenants t where t.id=p.tenant_id);
 alter table inquiry_private.proofs add foreign key (tenant_id) references public.tenants on delete cascade;
 
-update public.email_outbox o set status=case when status='sent' then status else 'failed' end
+update public.email_outbox o set status=case when o.status='sent' then o.status else 'failed' end
 from public.inquiries i
 where (o.tenant_id,o.inquiry_id)=(i.tenant_id,i.id)
   and (o.status<>'pending' or i.created_at <= now()-interval '23 hours'
