@@ -7,6 +7,9 @@ insert into auth.users (id) values ('10000000-0000-4000-8000-000000000001');
 insert into memberships (tenant_id,user_id,role) values
   ('00000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','operator'),
   ('00000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001','member');
+insert into auth.users (id) values ('10000000-0000-4000-8000-000000000003');
+insert into memberships (tenant_id,user_id,role) values
+  ('00000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003','operator');
 
 set local role authenticated;
 set local request.jwt.claim.sub = '10000000-0000-4000-8000-000000000001';
@@ -20,6 +23,12 @@ select throws_ok($$select prepare_invite('00000000-0000-4000-8000-000000000002',
   '42501', null, 'operator of another tenant cannot invite as ordinary member');
 select set_config('test.ticket',prepare_invite('00000000-0000-4000-8000-000000000001',
   '10000000-0000-4000-8000-000000000001','fixture@example.invalid')::text,true);
+select ok(prepare_invite('00000000-0000-4000-8000-000000000001',
+  '10000000-0000-4000-8000-000000000001','fixture@example.invalid')::text = current_setting('test.ticket'),
+  'same operator can immediately retry an unconsumed reservation');
+select throws_ok($$select prepare_invite('00000000-0000-4000-8000-000000000002',
+  '10000000-0000-4000-8000-000000000003','fixture@example.invalid')$$,
+  '42501',null,'another authorized operator cannot take over the pending email');
 reset role;
 select throws_ok($$insert into auth.users(id,email,raw_user_meta_data) values
   (gen_random_uuid(),'other@example.invalid',jsonb_build_object('groupflow_ticket',current_setting('test.ticket')))$$,

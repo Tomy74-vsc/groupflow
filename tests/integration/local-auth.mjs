@@ -44,10 +44,13 @@ async function emailLink(operation) {
 }
 
 async function submit(page, button, destination) {
+  const currentStage = stage;
+  stage = currentStage + " / " + button;
   await Promise.all([
     page.waitForURL(app + destination),
     page.getByRole("button", { name: button, exact: true }).click(),
   ]);
+  stage = currentStage;
 }
 
 async function login(page, email, pass, success = true) {
@@ -77,6 +80,7 @@ async function signOut(page) {
 
 async function confirm(page, link, success) {
   await page.goto(link);
+  assert.ok(await page.getByRole("button", { name: "Continue to set password" }).isVisible());
   await submit(page, "Continue to set password", success ? "/auth/password" : "/auth?status=failed");
 }
 

@@ -38,8 +38,12 @@ begin
     raise insufficient_privilege;
   end if;
   delete from gf_auth.invite_requests where expires_at <= now();
-  insert into gf_auth.invite_requests (tenant_id, operator_id, email)
-    values (target, actor, lower(trim(recipient))) returning ticket into result;
+  insert into gf_auth.invite_requests as pending (tenant_id, operator_id, email)
+    values (target, actor, lower(trim(recipient)))
+    on conflict (email) do update set expires_at = excluded.expires_at
+      where pending.operator_id = excluded.operator_id and pending.tenant_id = excluded.tenant_id
+    returning ticket into result;
+  if result is null then raise insufficient_privilege; end if;
   return result;
 end $$;
 revoke all on function public.prepare_invite(uuid,uuid,text) from public, anon, authenticated;

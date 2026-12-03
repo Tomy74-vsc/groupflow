@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { confirm } from "../actions";
 
-export const metadata: Metadata = { referrer: "no-referrer", robots: { index: false } };
+export const metadata: Metadata = { referrer: "strict-origin", robots: { index: false } };
 
 export default async function ConfirmPage({ searchParams }: {
   searchParams: Promise<{ type?: string; token_hash?: string }>;
