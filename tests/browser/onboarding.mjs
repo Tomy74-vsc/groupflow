@@ -1,7 +1,8 @@
 // Isolated visual fixture: only the view response is simulated. Real Auth runs in local-auth.mjs.
 import assert from "node:assert/strict";
-import { mkdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { reviewCapture } from "./review-capture.mjs";
 import { chromium } from "playwright";
 
 const origin = "http://127.0.0.1:3108";
@@ -25,6 +26,7 @@ try {
       await page.goto(origin + path);
       await page.getByRole("heading",{name,exact:true}).waitFor();
       assert.equal(await page.locator("form").count(),0);
+      await reviewCapture(page, process.env.GF08_SCREENSHOTS, slug + "-" + width + "-arrival");
       await page.keyboard.press("Tab");
       assert.equal(await page.locator(":focus").innerText(),"Skip to group details");
       await page.keyboard.press("Enter");
@@ -33,10 +35,7 @@ try {
       await page.addScriptTag({path:require.resolve("axe-core/axe.min.js")});
       assert.deepEqual(await page.evaluate(async () => (await window.axe.run()).violations.map(v=>v.id)),[]);
       await page.locator("img").evaluate(image => image.decode());
-      if (process.env.GF08_SCREENSHOTS) {
-        await mkdir(process.env.GF08_SCREENSHOTS,{recursive:true});
-        await page.screenshot({path:process.env.GF08_SCREENSHOTS + "/" + slug + "-" + width + ".png",fullPage:true});
-      }
+      await reviewCapture(page, process.env.GF08_SCREENSHOTS, slug + "-" + width + "-details");
       console.log("PASS",slug,width,"keyboard, axe and layout");
       await page.close();
     }
