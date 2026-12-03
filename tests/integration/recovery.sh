@@ -45,11 +45,39 @@ snapshot() {
   shift
   # Restoring assigns new catalog OIDs, which can change the TOC order. Compare
   # every definition by its pg_dump header, keeping the SQL order within each object.
-  pg_dump "$@" "${schemas[@]}" --schema-only --restrict-key=GF10Fixture |
+  pg_dump "$@" "${schemas[@]}" --schema-only --no-acl --restrict-key=GF10Fixture |
     awk '/^-- Name: / { object=$0; line=0 }
          /^-- PostgreSQL database dump complete/ { object="footer"; line=0 }
          NF && $0!="--" { printf "%s\t%08d\t%s\n",object,++line,$0 }' |
     LC_ALL=C sort > "$work/$prefix.schema"
+  # GRANT order and built-in initial ACLs affect pg_dump's rendering. Compare
+  # actual privileges (including implicit defaults), grantors and grant options.
+  sql "$@" <<'SQL' | LC_ALL=C sort > "$work/$prefix.grants"
+with ns as (
+  select * from pg_namespace where nspname in ('public','auth','gf_auth','inquiry_private')
+), objects(schema_name,kind,identity,acl) as (
+  select nspname,'schema',nspname,coalesce(nspacl,acldefault('n',nspowner)) from ns
+  union all
+  select nspname,'relation',relname,coalesce(relacl,acldefault(
+    case when relkind='S' then 's'::"char" else 'r'::"char" end,relowner))
+    from pg_class c join ns on ns.oid=c.relnamespace where relkind in ('r','p','v','m','S','f')
+  union all
+  select nspname,'column',relname||'.'||attname,attacl from pg_attribute a
+    join pg_class c on c.oid=a.attrelid join ns on ns.oid=c.relnamespace where attacl is not null
+  union all
+  select nspname,'routine',p.oid::regprocedure::text,coalesce(proacl,acldefault('f',proowner))
+    from pg_proc p join ns on ns.oid=p.pronamespace
+  union all
+  select nspname,'type',typname,coalesce(typacl,acldefault('T',typowner))
+    from pg_type t join ns on ns.oid=t.typnamespace
+  union all
+  select nspname,'default',pg_get_userbyid(defaclrole)||':'||defaclobjtype::text,defaclacl
+    from pg_default_acl d join ns on ns.oid=d.defaclnamespace
+)
+select schema_name,kind,identity,pg_get_userbyid(grantor),
+  case when grantee=0 then 'PUBLIC' else pg_get_userbyid(grantee) end,privilege_type,is_grantable
+from objects cross join lateral aclexplode(acl);
+SQL
   sql "$@" > "$work/$prefix.rows" <<'SQL'
 select format('select %L,count(*),md5(coalesce(string_agg(md5(to_jsonb(t)::text), %L order by md5(to_jsonb(t)::text)),%L)) from %I.%I t',
   schemaname||'.'||tablename,'','',schemaname,tablename)
@@ -85,15 +113,13 @@ create extension if not exists "uuid-ossp" with schema extensions;
 SQL
 pg_restore "${dst[@]}" --clean --if-exists --exit-on-error --single-transaction "$work/application.dump"
 snapshot after "${dst[@]}"
-if ! cmp -s "$work/before.schema" "$work/after.schema"; then
-  # Report only object categories and DDL verbs, never definitions or row values.
-  diff -U 0 "$work/before.schema" "$work/after.schema" > "$work/schema.diff" || true
-  awk -F '\t' '/^[-+]-- Name: / {
-    split($1,h,"; "); split($3,cmd," "); type=h[2]; sub(/^Type: /,"",type);
-    verb=cmd[1]; if(verb !~ /^(ALTER|CREATE|DROP|GRANT|REVOKE|SET|COMMENT)$/) verb="definition";
-    print substr($1,1,1),type,h[3],verb }
-    /^[-+]\t/ { print substr($1,1,1),"dump preamble", $2 }' "$work/schema.diff" | sort | uniq -c
-  echo 'Schema/ACL comparison failed'
+cmp -s "$work/before.schema" "$work/after.schema" || { echo 'Object definitions differ'; exit 1; }
+if ! cmp -s "$work/before.grants" "$work/after.grants"; then
+  # Only emit counts by scope and privilege, never definitions or row values.
+  diff -U 0 "$work/before.grants" "$work/after.grants" > "$work/grants.diff" || true
+  awk -F '|' '/^[-+](public|auth|gf_auth|inquiry_private)\|/ {print $1,$2,($5=="PUBLIC"?"public":"role"),$6}' \
+    "$work/grants.diff" | sort | uniq -c
+  echo 'Grant comparison failed'
   exit 1
 fi
 cmp -s "$work/before.rows" "$work/after.rows" || { echo 'Row/count/role comparison failed'; exit 1; }
