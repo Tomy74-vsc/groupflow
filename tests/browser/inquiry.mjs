@@ -34,8 +34,13 @@ async function exercise(width) {
   await page.keyboard.press("Tab");
   assert.equal(await email.evaluate(el => el === document.activeElement && getComputedStyle(el).outlineStyle !== "none"), true);
   for (const id of ["inquiry-email","inquiry-guests","inquiry-date"]) {
-    assert.ok(await page.locator("#" + id).evaluate(el =>
-      parseFloat(getComputedStyle(el).borderTopWidth) >= 1 && el.clientWidth >= el.parentElement.clientWidth - 4));
+    assert.ok(await page.locator("#" + id).evaluate(el => {
+      const style = getComputedStyle(el);
+      const fieldWidth = el.getBoundingClientRect().width;
+      const parentWidth = el.parentElement.getBoundingClientRect().width;
+      return style.borderTopStyle === "solid" && parseFloat(style.borderTopWidth) >= 1
+        && Math.abs(fieldWidth - parentWidth) <= 1;
+    }), id + " should have a solid border and fill its parent within 1 px");
   }
   await page.keyboard.press("Tab");
   assert.equal(await page.locator(":focus").getAttribute("id"), "inquiry-guests");
