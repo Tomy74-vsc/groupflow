@@ -3,6 +3,11 @@ on:
   pull_request:
     paths:
       - 'supabase/**'
+      - 'lib/notifications/**'
+      - 'app/api/notifications/**'
+      - 'tests/integration/delivery-lifecycle.mjs'
+      - 'tests/integration/notification-transport.cjs'
+      - 'tests/integration/recovery.sh'
       - 'app/onboarding/**'
       - 'lib/onboarding/**'
       - 'fixtures/onboarding/**'
@@ -54,6 +59,10 @@ jobs:
         run: |
           npm install --global pnpm@11.25.0
           pnpm install --frozen-lockfile
+      - name: Verify suspension through the local delivery endpoint
+        run: node tests/integration/delivery-lifecycle.mjs
+      - name: Restore synthetic application and Auth schemas with workers stopped
+        run: docker exec -i -u postgres supabase_db_groupflow-gf02 bash -s < tests/integration/recovery.sh
       - name: Verify invitation, sessions and recovery with local Auth and Mailpit
         run: |
           supabase stop --no-backup >/dev/null 2>&1

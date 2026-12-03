@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Run inside the disposable GroupFlow DB container, before Auth or workers start.
+set -euo pipefail
+umask 077
+work=$(mktemp -d)
+export PATH="$(pg_config --bindir):$PATH"
+cleanup() {
+  if test -f "$work/data/postmaster.pid"; then pg_ctl -D "$work/data" -m immediate -w stop >/dev/null; fi
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
+src=(-h /var/run/postgresql -U supabase_admin -d postgres)
+dst=(-h "$work" -p 55432 -U gf10_restore -d postgres)
+schemas=(--schema=public --schema=auth --schema=gf_auth --schema=inquiry_private)
+sql() { psql -X -qAt -v ON_ERROR_STOP=1 "$@"; }
+# Assert the CI seed and empty admission queue before adding synthetic records.
+sql "${src[@]}" <<'SQL'
+do $$ begin
+  if (select count(*) from public.tenants) <> 2 or exists(select from public.inquiries)
+    or (select count(*) from public.tenants where slug in ('fixture-north','fixture-south')) <> 2
+    then raise exception 'fresh two-tenant seed required'; end if;
+end $$;
+insert into auth.users(id) values ('10000000-0000-4000-8000-000000000010');
+insert into public.memberships(tenant_id,user_id)
+  select id,'10000000-0000-4000-8000-000000000010' from public.tenants where slug='fixture-north';
+do $$ declare t record; begin
+  for t in select slug from public.tenants loop
+    if inquiry_private.submit(t.slug,gen_random_uuid(),'guest@example.invalid',8,'2030-02-02',t.slug,true)<>'accepted'
+      then raise exception 'fixture admission'; end if;
+  end loop;
+end $$;
+insert into public.inquiry_notes(tenant_id,inquiry_id,body) select tenant_id,id,'Fixture note' from public.inquiries;
+insert into public.inquiry_events(tenant_id,inquiry_id,event_type) select tenant_id,id,'fixture' from public.inquiries;
+update public.tenants set active=false where slug='fixture-south';
+SQL
+
+# Snapshot every row/count in the selected schemas privately; compare schema, ACLs,
+# policies and routines separately. Use a fixed pg_dump restrict key only in this drill.
+snapshot() {
+  local prefix=$1
+  shift
+  pg_dump "$@" "${schemas[@]}" --schema-only --restrict-key=GF10Fixture > "$work/$prefix.schema"
+  sql "$@" > "$work/$prefix.rows" <<'SQL'
+select format('select %L,count(*),md5(coalesce(string_agg(md5(to_jsonb(t)::text), %L order by md5(to_jsonb(t)::text)),%L)) from %I.%I t',
+  schemaname||'.'||tablename,'','',schemaname,tablename)
+from pg_tables where schemaname in ('public','auth','inquiry_private','gf_auth') order by schemaname,tablename
+\gexec
+select rolname,rolsuper,rolbypassrls,rolcanlogin,rolinherit from pg_roles
+  where rolname in ('anon','authenticated','service_role','groupflow_intake','groupflow_delivery') order by 1;
+select pg_get_userbyid(roleid),pg_get_userbyid(member),admin_option from pg_auth_members
+  where pg_get_userbyid(roleid) in ('anon','authenticated','service_role','groupflow_intake','groupflow_delivery') order by 1,2;
+SQL
+  sql "$@" <<'SQL'
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub='10000000-0000-4000-8000-000000000010';
+do $$ begin
+  if (select count(*) from public.inquiries)<>1 or exists(select from public.tenants where slug<>'fixture-north')
+    or has_table_privilege(current_user,'public.email_outbox','select') then raise exception 'RLS or grant mismatch'; end if;
+end $$;
+rollback;
+SQL
+}
+snapshot before "${src[@]}"
+pg_dump "${src[@]}" "${schemas[@]}" --format=custom --file="$work/application.dump"
+pg_dumpall -h /var/run/postgresql -U supabase_admin --roles-only --no-role-passwords > "$work/roles.sql"
+initdb -D "$work/data" -U gf10_restore -A trust --no-locale > /dev/null
+pg_ctl -D "$work/data" -l "$work/server.log" -o "-k $work -p 55432 -c listen_addresses=''" -w start >/dev/null
+sql "${dst[@]}" -f "$work/roles.sql" >/dev/null
+sql "${dst[@]}" <<'SQL'
+create schema extensions;
+create extension if not exists pgcrypto with schema extensions;
+create extension if not exists "uuid-ossp" with schema extensions;
+SQL
+pg_restore "${dst[@]}" --clean --if-exists --exit-on-error --single-transaction "$work/application.dump"
+snapshot after "${dst[@]}"
+cmp -s "$work/before.schema" "$work/after.schema" || { echo 'Schema/ACL comparison failed'; exit 1; }
+cmp -s "$work/before.rows" "$work/after.rows" || { echo 'Row/count/role comparison failed'; exit 1; }
+sql "${dst[@]}" <<'SQL'
+-- Exercise a subject export and scoped erasure on the recovered copy.
+do $$ declare source_id uuid; entry public.inquiries%rowtype; begin
+  select id into strict source_id from public.tenants where slug='fixture-north';
+  select * into strict entry from public.inquiries where tenant_id=source_id;
+  if entry.contact_email<>'guest@example.invalid'
+    or (select count(*) from public.inquiry_notes where (tenant_id,inquiry_id)=(source_id,entry.id))<>1
+    then raise exception 'export scope'; end if;
+  delete from inquiry_private.proofs where tenant_id=source_id and request_key=entry.request_key;
+  delete from public.inquiries where (tenant_id,id)=(source_id,entry.id);
+  if exists(select from public.inquiry_notes where tenant_id=source_id)
+    or exists(select from public.inquiry_events where tenant_id=source_id)
+    or exists(select from public.email_outbox where tenant_id=source_id)
+    or exists(select from inquiry_private.delivery where tenant_id=source_id)
+    or exists(select from inquiry_private.decisions where tenant_id=source_id)
+    or exists(select from inquiry_private.proofs where tenant_id=source_id)
+    or (select count(*) from public.inquiries where tenant_id<>source_id)<>1
+    or (select count(*) from public.email_outbox where tenant_id<>source_id)<>1
+    then raise exception 'erasure scope'; end if;
+end $$;
+SQL
+cleanup
+trap - EXIT
+test ! -e "$work"
+echo 'PASS pg_dump/pg_restore into independent socket-only cluster; schema, grants, roles, RLS, counts and row state match. Scoped erasure passed. Backup and restored cluster removed.'

@@ -11,8 +11,12 @@ export async function retryOne(send = fetch) {
   const started = performance.now();
   const [item] = await db`select * from inquiry_private.claim_notification(${sender}, ${db.json(templates)})`;
   if (!item || performance.now() - started + 5000 >= item.remaining_ms) return;
-  const result = await deliver(item.delivery_key, item.body, credential, send);
-  await db`select inquiry_private.finish_notification(${item.ownership}, ${result.outcome}, ${result.delay})`;
+  await db.begin(async tx => {
+    const [gate] = await tx`select inquiry_private.finish_notification(${item.ownership}, 'start', 0) as allowed`;
+    if (!gate.allowed || performance.now() - started + 5000 >= item.remaining_ms) return;
+    const result = await deliver(item.delivery_key, item.body, credential, send);
+    await tx`select inquiry_private.finish_notification(${item.ownership}, ${result.outcome}, ${result.delay})`;
+  });
 }
 
 export async function handleRetry(request: Request, run = retryOne) {

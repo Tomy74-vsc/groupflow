@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { POST } from "../app/api/notifications/retry/route";
 import { deliver } from "../lib/notifications/resend";
 
-const db = vi.hoisted(() => Object.assign(vi.fn(), { json: vi.fn() }));
+const db = vi.hoisted(() => Object.assign(vi.fn(), { json: vi.fn(), begin: vi.fn() }));
 vi.mock("postgres", () => ({ default: () => db }));
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
@@ -22,14 +22,15 @@ it("dispatches one owned immutable request through the actual POST handler and f
   vi.stubEnv("RESEND_API_KEY", "fixture-only");
   const send = vi.fn().mockResolvedValue(Response.json({ id: "fixture" }));
   vi.stubGlobal("fetch", send);
+  db.begin.mockImplementation(run => run(db));
   db.mockResolvedValueOnce([{ ownership: "owner", body: "stored bytes", delivery_key: "intent", remaining_ms: 30000 }])
-    .mockResolvedValueOnce([]);
+    .mockResolvedValueOnce([{ allowed: true }]).mockResolvedValueOnce([]);
   const request = new Request("http://localhost/api/notifications/retry", {
     method: "POST", headers: { Authorization: "Bearer fixture-only" },
   });
   expect((await POST(request)).status).toBe(204);
   expect(send.mock.calls[0][1]).toMatchObject({ body: "stored bytes", headers: { "Idempotency-Key": "intent" } });
-  expect(db.mock.calls[1].slice(1)).toEqual(["owner", "sent", 0]);
+  expect(db.mock.calls[2].slice(1)).toEqual(["owner", "sent", 0]);
   db.mockRejectedValueOnce(new Error("fixture@example.invalid"));
   const error = await POST(request);
   expect(error.status).toBe(503);
