@@ -20,9 +20,9 @@ export async function isolatedSites(context, origin, slug) {
   await context.route("**/*", async route => {
     const url = new URL(route.request().url());
     if (url.origin === origin) return route.continue();
-    if (url.origin === host && url.pathname === "/") return route.fulfill({ contentType: "text/html", body: hostHtml });
+    if (url.origin === host && url.pathname === "/") return route.fulfill({ contentType: "text/html; charset=utf-8", body: hostHtml });
     if (url.origin === host && url.pathname === "/booking")
-      return route.fulfill({ contentType: "text/html", body: '<html lang="fr"><title>Réservation</title><main><h1>Réservation classique</h1></main></html>' });
+      return route.fulfill({ contentType: "text/html; charset=utf-8", body: '<html lang="fr"><title>Réservation</title><main><h1>Réservation classique</h1></main></html>' });
     if (url.href === "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit")
       return route.fulfill({ contentType: "application/javascript", body:
         'window.turnstile={render(el,opts){opts.callback("synthetic-local-"+crypto.randomUUID());return "fixture"},remove(){}}' });

@@ -27,6 +27,7 @@ const inviteKey = status.SECRET_KEY || status.SERVICE_ROLE_KEY;
 const admin = createClient(status.API_URL, inviteKey, { auth: { persistSession: false, autoRefreshToken: false } });
 const retrySecret = randomUUID(), intakePass = randomUUID(), workerPass = randomUUID();
 const accounts = [];
+const operators = new Map();
 const venues = await Promise.all(["cedar-room", "blue-kettle"].map(async slug => ({
   ...JSON.parse(await readFile("fixtures/onboarding/" + slug + ".json", "utf8")), id: randomUUID(), slug: slug + "-groups",
 })));
@@ -40,10 +41,14 @@ const provider = createServer(async (req, res) => {
 });
 
 let stage = "setup", server, browser, rolesCreated = false;
-function apply(venue, operation) {
-  execFileSync(process.execPath, ["scripts/provision-establishment.mjs", join(inputDir, venue.slug + ".json"), ...(operation ? [operation] : [])], {
+function apply(venue, operation, file = join(inputDir, venue.slug + ".json")) {
+  execFileSync(process.execPath, ["scripts/provision-establishment.mjs", file, ...(operation ? [operation] : [])], {
     stdio: "ignore", env: { PATH: process.env.PATH, GF_LOCAL_DB_PASSWORD: decodeURIComponent(dbUrl.password), GF_PUBLICATION_DIR: directory },
   });
+}
+async function checkHidden(base) {
+  assert.equal((await fetch(base)).status, 404);
+  assert.equal((await fetch(base + "/inquiry", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status, 404);
 }
 async function rehearse(venue, other) {
   const member = randomUUID() + "@example.invalid", operator = randomUUID() + "@example.invalid";
@@ -53,11 +58,7 @@ async function rehearse(venue, other) {
   stage = venue.slug + " / owner configuration and active private draft";
   apply(venue);
   const base = app + "/r/" + venue.slug;
-  const checkHidden = async () => {
-    assert.equal((await fetch(base)).status, 404);
-    assert.equal((await fetch(base + "/inquiry", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status, 404);
-  };
-  await checkHidden();
+  await checkHidden(base);
   const account = await admin.auth.admin.createUser({ email: operator, password: pass, email_confirm: true });
   assert.ok(!account.error && account.data.user);
   accounts.push(account.data.user.id);
@@ -138,15 +139,55 @@ async function rehearse(venue, other) {
   }
   const inquiries = await db`select contact_email from public.inquiries where tenant_id=${venue.id}`;
   assert.deepEqual(inquiries.map(row => row.contact_email), [guest, guest]);
-  stage = venue.slug + " / suspension and withdrawal";
-  await db`update public.tenants set active=false where id=${venue.id}`;
-  await checkHidden();
-  await db`update public.tenants set active=true where id=${venue.id}`;
-  apply(venue, "--withdraw");
-  await checkHidden();
-  assert.equal((await (await staff.request.get(view)).json()).installation, null);
-  await Promise.all([staff.close(), visitors.close(), team.close()]);
+  operators.set(venue.id, staff);
+  await Promise.all([visitors.close(), team.close()]);
   console.log("PASS", venue.slug, "full rehearsal", ((performance.now() - start) / 1000).toFixed(2), "seconds");
+}
+
+async function verifyLifecycle(venue, other) {
+  const base = app + "/r/" + venue.slug;
+  const view = app + "/onboarding/" + venue.id + "/view";
+  const staff = operators.get(venue.id);
+  const privateState = async () => [...await db`select t.slug,t.name,t.active,p.presentation,s.notification_email
+    from public.tenants t join public.establishment_presentations p on p.tenant_id=t.id
+    join public.tenant_settings s on s.tenant_id=t.id where t.id=${venue.id}`];
+  const [otherPublication] = await db`select revision from inquiry_private.publications where tenant_id=${other.id}`;
+  const [previous] = await db`select revision from inquiry_private.publications where tenant_id=${venue.id}`;
+  assert.ok(otherPublication && previous);
+  assert.equal((await staff.request.get(app + "/onboarding/" + other.id + "/view")).status(), 403);
+  stage = venue.slug + " / stale active configuration and unknown ID on withdrawal";
+  // Change private data and suspend after the owner's input file was prepared.
+  await db`update public.tenants set active=false, name='Private updated name' where id=${venue.id}`;
+  await db`update public.establishment_presentations set presentation=jsonb_set(presentation,'{monogram}','"UP"')
+    where tenant_id=${venue.id}`;
+  const before = await privateState();
+  apply(venue, "--withdraw");
+  assert.deepEqual(await privateState(), before);
+  await checkHidden(base);
+  const unknown = randomUUID();
+  const file = join(inputDir, "unknown.json");
+  await writeFile(file, JSON.stringify({ ...venue, id: unknown, slug: "unknown-room" }));
+  assert.throws(() => apply(venue, "--withdraw", file), { status: 1 });
+  assert.equal((await db`select id from public.tenants where id=${unknown}`).length, 0);
+  // Explicitly restore the private configuration. The old file stays inert.
+  apply(venue);
+  await checkHidden(base);
+  assert.equal((await (await staff.request.get(view)).json()).installation, null);
+  stage = venue.slug + " / republish and slug round trip";
+  apply(venue, "--publish");
+  const [published] = await db`select revision from inquiry_private.publications where tenant_id=${venue.id}`;
+  assert.notEqual(published.revision, previous.revision);
+  assert.equal((await fetch(base)).status, 200);
+  const renamed = venue.slug + "-renamed";
+  await db`update public.tenants set slug=${renamed} where id=${venue.id}`;
+  await checkHidden(base);
+  await checkHidden(app + "/r/" + renamed);
+  apply(venue);
+  await checkHidden(base);
+  apply(venue, "--publish");
+  assert.equal((await (await staff.request.get(view)).json()).installation.href, canonical + "/r/" + venue.slug);
+  assert.deepEqual((await db`select revision from inquiry_private.publications where tenant_id=${other.id}`)[0], otherPublication);
+  console.log("PASS", venue.slug, "withdrawal, unknown ID, republication, rename round trip, unaffected neighbor");
 }
 
 try {
@@ -178,8 +219,11 @@ try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   console.log("Chromium", browser.version());
   for (const venue of venues) await rehearse(venue, venues.find(v => v !== venue));
-} catch {
-  console.error("FAIL", stage);
+  for (const venue of venues) await verifyLifecycle(venue, venues.find(v => v !== venue));
+} catch (error) {
+  // Only the repository file and line, never a request, cookie or credential.
+  const frame = error.stack?.split("\n").find(line => /tests\/(integration|browser)\//.test(line));
+  console.error("FAIL", stage, frame?.match(/tests\/[\w/.-]+:\d+:\d+/)?.[0] ?? "");
   if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, "failed_stage=" + stage + "\n");
   process.exitCode = 1;
 } finally {

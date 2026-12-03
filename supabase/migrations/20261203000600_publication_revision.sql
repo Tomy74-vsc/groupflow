@@ -5,6 +5,18 @@ create table inquiry_private.publications (
 );
 revoke all on inquiry_private.publications from public, anon, authenticated, service_role, groupflow_intake, groupflow_delivery;
 
+-- A former URL requires explicit republication even if its slug returns.
+create function inquiry_private.withdraw_on_rename() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from inquiry_private.publications where tenant_id = new.id;
+  return new;
+end $$;
+revoke all on function inquiry_private.withdraw_on_rename() from public, anon, authenticated, service_role;
+create trigger withdraw_on_rename after update of slug on public.tenants
+  for each row when (old.slug is distinct from new.slug)
+  execute function inquiry_private.withdraw_on_rename();
+
 -- CREATE OR REPLACE preserves the existing function ACL. Plain slugs retain
 -- their legacy meaning. The server uses slug@revision for manifest entries.
 create or replace function inquiry_private.is_active(p_slug text) returns boolean
