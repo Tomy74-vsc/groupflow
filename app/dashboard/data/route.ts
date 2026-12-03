@@ -38,7 +38,24 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   if (request.headers.get("origin") !== new URL(request.url).origin) return json(null, 403);
   if (request.headers.get("content-type") !== "application/json") return json(null, 415);
-  const parsed = change.safeParse(await request.json().catch(() => null));
+  const reader = request.body?.getReader();
+  if (!reader) return json(null, 400);
+  const chunks: Uint8Array[] = [];
+  let bytes = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    bytes += value.byteLength;
+    if (bytes > 8192) {
+      await reader.cancel();
+      return json(null, 413);
+    }
+    chunks.push(value);
+  }
+  let body: unknown;
+  try { body = JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+  catch { return json(null, 400); }
+  const parsed = change.safeParse(body);
   if (!parsed.success) return json(null, 400);
   const input = parsed.data;
   const client = await createClient();
