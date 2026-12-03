@@ -1,3 +1,5 @@
+import { configuration, action, activeIntake } from "@/lib/inquiry/server";
+import { InquiryForm } from "./inquiry/form";
 import { notFound } from "next/navigation";
 import { getPublicGroupPage } from "./public-settings";
 
@@ -11,7 +13,8 @@ export async function generateMetadata({ params }: Props) {
 }
 
 export default async function GroupPage({ params }: Props) {
-  const page = getPublicGroupPage((await params).slug);
+  const { slug } = await params;
+  const page = getPublicGroupPage(slug);
   if (!page) notFound();
   if (page.status === "inactive") {
     return (
@@ -22,5 +25,10 @@ export default async function GroupPage({ params }: Props) {
     );
   }
 
-  return <GroupDiningShell page={page} />;
+  const config = configuration(slug);
+  const enabled = config && await activeIntake(slug, config.url);
+  return <GroupDiningShell page={page} inquiryEnabled={enabled}>
+    {config && !enabled && <p role="status">Group inquiries are currently unavailable.</p>}
+    {config && enabled && <InquiryForm slug={slug} siteKey={config.siteKey} action={action} />}
+  </GroupDiningShell>;
 }

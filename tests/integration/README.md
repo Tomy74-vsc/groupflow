@@ -17,3 +17,21 @@ SUPABASE_SECRET_KEY=<local-server-only-secret-key>
 ```
 
 Keep the secret key in the server environment. Open the app at `http://localhost:3000` to match `auth.site_url` in `supabase/config.toml` and the links delivered to Mailpit. The automated check obtains the local keys in memory.
+
+### GF-05 local inquiry fixture
+
+Use a disposable local database with the migrations applied. The private intake schema stays outside the Data API. For this test create a local login with membership only in the `groupflow_intake` role and an active synthetic tenant with slug `moss-and-millet`. Use its loopback connection string for `INQUIRY_DATABASE_URL`. Run the existing SQL suite with `supabase test db`. The intake SQL test rolls back its fixtures.
+
+After `pnpm build`, launch a server from the repository root with the test login URL already exported:
+
+```sh
+INQUIRY_SLUG=moss-and-millet INQUIRY_HOSTNAME=fixture.invalid \
+INQUIRY_SITE_KEY=fixture INQUIRY_SECRET=fixture \
+NODE_OPTIONS="--require=./tests/integration/inquiry-verifier.cjs" \
+pnpm start --hostname 127.0.0.1 --port 3105
+CHROMIUM_PATH=/usr/bin/chromium node tests/browser/inquiry.mjs
+```
+
+The browser replaces the widget script and the server preload answers verification locally. Both are test fixtures. The configured page accepts one receipt outbox intent per inquiry. No sender runs. Dates use UTC calendar days. The page's server-owned group settings determine qualification. All five configuration values are required to expose the form on the selected active presentation route. The URL must belong to the dedicated intake login. The database checks active state again when it writes.
+
+Bodies are limited to 8 KiB. Siteverify accepts tokens up to 2048 characters and has a four-second request timeout. The shared database allows 20 validation attempts per tenant per one-minute window and binds token digests for six minutes. A request key is unique per tenant. A repeat with matching details returns success without adding another inquiry or receipt.
