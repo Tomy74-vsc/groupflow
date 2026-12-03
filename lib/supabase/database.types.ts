@@ -87,14 +87,14 @@ isOneToOne: false
                   ]
                 },"memberships": {
                   Row: {
-                    "tenant_id": string,"user_id": string
+                    "role": string,"tenant_id": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "tenant_id": string,"user_id": string
+                    "role"?: string,"tenant_id": string,"user_id": string
                   }
                   Update: {
-                    "tenant_id"?: string,"user_id"?: string
+                    "role"?: string,"tenant_id"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -145,7 +145,7 @@ isOneToOne: true
             [_ in never]: never
           }
           Functions: {
-            [_ in never]: never
+            "prepare_invite": { Args: { actor: string; recipient: string; target: string }; Returns: string }
           }
           Enums: {
             "delivery_status": "pending"|"sent"|"failed","inquiry_status": "new"|"in_progress"|"closed"
