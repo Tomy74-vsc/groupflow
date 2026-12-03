@@ -6,3 +6,22 @@ major_version = 17
 [db.seed]
 enabled = true
 sql_paths = ["./seed.sql"]
+
+[auth]
+site_url = "http://localhost:3000"
+enable_signup = false
+enable_anonymous_sign_ins = false
+
+[auth.email]
+# CLI 3.5.0 maps this provider flag to GOTRUE_EXTERNAL_EMAIL_ENABLED.
+# The global auth.enable_signup above blocks registration.
+enable_signup = true
+enable_confirmations = true
+
+[auth.email.template.invite]
+subject = "Accept your GroupFlow invitation"
+content_path = "./supabase/templates/invite.html"
+
+[auth.email.template.recovery]
+subject = "Reset your GroupFlow password"
+content_path = "./supabase/templates/recovery.html"
