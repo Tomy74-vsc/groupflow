@@ -1,13 +1,31 @@
 import { createHash } from "node:crypto";
 import postgres from "postgres";
 import { getPublicGroupPage } from "../../app/r/[slug]/public-settings";
+import { canonicalOrigin, installationLink, readPublication } from "./publication";
 import { inquirySchema, qualifies } from "./validation";
 
-export function configuration(slug: string) {
-  const { INQUIRY_SLUG, INQUIRY_DATABASE_URL, INQUIRY_HOSTNAME, INQUIRY_SITE_KEY, INQUIRY_SECRET } = process.env;
-  const page = getPublicGroupPage(slug);
-  if (slug === INQUIRY_SLUG && page?.status === "active" && INQUIRY_DATABASE_URL && INQUIRY_HOSTNAME && INQUIRY_SITE_KEY && INQUIRY_SECRET)
-    return { url: INQUIRY_DATABASE_URL, hostname: INQUIRY_HOSTNAME, siteKey: INQUIRY_SITE_KEY, secret: INQUIRY_SECRET, settings: page.groupSettings };
+export async function resolveGroupPage(slug: string, operatorTenant?: string) {
+  const demo = getPublicGroupPage(slug);
+  const { INQUIRY_DATABASE_URL: url, INQUIRY_HOSTNAME: hostname, INQUIRY_SITE_KEY: siteKey, INQUIRY_SECRET: secret } = process.env;
+  const unavailable = { page: demo, admission: undefined, installation: undefined };
+  if (!url || !hostname || !siteKey || !secret) return unavailable;
+  const config = { url, hostname, siteKey, secret };
+  if (demo) {
+    if (demo.status !== "active" || slug !== process.env.INQUIRY_SLUG || !await activeIntake(slug, url)) return unavailable;
+    return { page: demo, admission: { ...config, settings: demo.groupSettings, selector: slug }, installation: undefined };
+  }
+  const origin = canonicalOrigin(process.env.GF_PUBLIC_ORIGIN, hostname);
+  if (!origin) return unavailable;
+  const entry = await readPublication(slug);
+  if (!entry) return unavailable;
+  const selector = slug + "@" + entry.revision;
+  if (!await activeIntake(operatorTenant ? selector + "@" + operatorTenant : selector, url)) return unavailable;
+  const { name, palette, description, groupSettings } = entry;
+  return {
+    page: { status: "active" as const, branding: { name, palette }, description, groupSettings },
+    admission: { ...config, settings: groupSettings, selector },
+    installation: installationLink(origin, slug),
+  };
 }
 
 export const action = "group_inquiry";
@@ -52,7 +70,7 @@ export async function verifyWithLimit(check: () => Promise<boolean>) {
 }
 
 export async function submit(slug: string, input: unknown) {
-  const config = configuration(slug);
+  const { admission: config } = await resolveGroupPage(slug);
   if (!config) return 404;
   const parsed = inquirySchema.safeParse(input);
   if (!parsed.success) return 422;
@@ -64,7 +82,13 @@ export async function submit(slug: string, input: unknown) {
   const db = database(config.url);
   const digest = createHash("sha256").update(token).digest("hex");
   const qualified = qualifies(guests, date, today, config.settings);
-  const [result] = await db`select inquiry_private.submit(${slug}, ${key}, ${email}, ${guests}, ${date}, ${digest}, ${qualified}) as outcome`;
-  if (result.outcome === "limited") return 429;
-  return result.outcome === "accepted" ? 200 : 409;
+  return db.begin(async tx => {
+    if (config.selector !== slug) {
+      const [gate] = await tx`select inquiry_private.is_active(${config.selector}) as active`;
+      if (!gate.active) return 404;
+    }
+    const [result] = await tx`select inquiry_private.submit(${slug}, ${key}, ${email}, ${guests}, ${date}, ${digest}, ${qualified}) as outcome`;
+    if (result.outcome === "limited") return 429;
+    return result.outcome === "accepted" ? 200 : 409;
+  });
 }

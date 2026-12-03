@@ -1,3 +1,4 @@
+import { resolveGroupPage } from "@/lib/inquiry/server";
 
 import { createClient } from "@/lib/supabase/server";
 import { tenantAccessWithClient } from "@/lib/supabase/tenant-auth";
@@ -23,6 +24,7 @@ export async function GET(_request: Request, { params }: RouteContext<"/onboardi
   if (!venue.success) return new Response(null, { status: 404, headers });
   const { name, profile } = venue.data;
   return Response.json({
+    installation: (await resolveGroupPage(venue.data.slug, tenantId)).installation ?? null,
     name, initials: profile.monogram, description: profile.description,
     palette: profile.palette, sans: profile.typography === "sans", tableImage: profile.image === "table",
     groups: profile.groupSettings,

@@ -1,3 +1,4 @@
+import { emailLink } from "./mailpit.mjs";
 import { provisionFixtures } from "./onboarding.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
@@ -8,7 +9,6 @@ import { chromium } from "playwright";
 
 const app = "http://localhost:3000";
 const api = "http://127.0.0.1:54321";
-const mail = "http://127.0.0.1:54324";
 let tenant, fixtures;
 const run = randomUUID();
 const member = `member-${run}@example.invalid`;
@@ -22,26 +22,6 @@ async function check(name, fn) {
   stage = name;
   await fn();
   console.log("PASS", name);
-}
-
-async function emailLink(operation) {
-  const subject = operation === "invite" ? "Accept your GroupFlow invitation" : "Reset your GroupFlow password";
-  for (let attempt = 0; attempt < 25; attempt++) {
-    const inbox = await (await fetch(mail + "/api/v1/messages")).json();
-    const match = inbox.messages.find(m => m.Subject === subject && m.To.some(to => to.Address === member));
-    if (match) {
-      const message = await (await fetch(mail + "/api/v1/message/" + encodeURIComponent(match.ID))).json();
-      const href = /href="([^"]+)"/i.exec(message.HTML)?.[1];
-      const link = new URL(href.replaceAll("&amp;", "&"));
-      assert.equal(link.origin, app);
-      assert.equal(link.pathname, "/auth/confirm");
-      assert.equal(link.searchParams.get("type"), operation);
-      assert.ok(link.searchParams.get("token_hash"));
-      return link.href;
-    }
-    await delay(400);
-  }
-  throw Error("Local mail timeout");
 }
 
 async function submit(page, button, destination) {
@@ -179,7 +159,7 @@ try {
   let invite;
   let recovery;
   await check("Mailpit invitation accepted and first password set", async () => {
-    invite = await emailLink("invite");
+    invite = await emailLink("invite", member);
     await confirm(page, invite, true);
     await page.getByLabel("New password").fill(firstPass);
     await submit(page, "Save password", "/auth/tenants");
@@ -204,7 +184,7 @@ try {
     await page.goto(app + "/auth");
     await page.getByLabel("Account email").fill(member);
     await submit(page, "Send recovery link", "/auth?status=requested");
-    recovery = await emailLink("recovery");
+    recovery = await emailLink("recovery", member);
     await confirm(page, recovery, true);
     await page.getByLabel("New password").fill(replacement);
     await submit(page, "Save password", "/auth/tenants");

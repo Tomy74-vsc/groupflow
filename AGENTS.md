@@ -7,6 +7,8 @@
 - Authenticate and authorize tenant access on the server. Enforce tenant isolation with Supabase row-level security and least-privilege access. Add defensive denial and no-write tests for other tenants. Keep privileged credentials out of client code.
 - For UI changes, reuse shared components and tokens. Use only owned, licensed or synthetic assets. Review actual mobile and desktop captures independently; check hierarchy, legibility, keyboard focus, errors and accessibility. Passing functional tests alone is not visual approval.
 
+Project references: [venue frontend](.agents/skills/groupflow-premium-frontend/SKILL.md), [visual review](.agents/skills/groupflow-visual-review/SKILL.md), [defensive review](.agents/skills/groupflow-defensive-review/SKILL.md).
+
 ## Verification and merge
 
 - Run `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build`. Run applicable SQL, browser and accessibility checks with local fixtures or standard CI. Record the exact tested commit, commands, results and unavailable checks in the PR. Unavailable applicable checks are not a pass.
