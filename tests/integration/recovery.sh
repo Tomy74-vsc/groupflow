@@ -10,9 +10,13 @@ cleanup() {
 }
 trap cleanup EXIT
 src=(-h /var/run/postgresql -U supabase_admin -d postgres)
-dst=(-h "$work" -p 55432 -U gf10_restore -d postgres)
 schemas=(--schema=public --schema=auth --schema=gf_auth --schema=inquiry_private)
 sql() { psql -X -qAt -v ON_ERROR_STOP=1 "$@"; }
+# PostgreSQL records membership grantors. Preserve the source bootstrap identity
+# (OID 10) so pg_dumpall can restore the original grant chains in a fresh cluster.
+bootstrap=$(sql "${src[@]}" -c 'select rolname from pg_roles where oid=10')
+case "$bootstrap" in supabase_admin|postgres) ;; *) echo 'Unexpected fixture bootstrap role'; exit 1 ;; esac
+dst=(-h "$work" -p 55432 -U "$bootstrap" -d postgres)
 # Assert the CI seed and empty admission queue before adding synthetic records.
 sql "${src[@]}" <<'SQL'
 do $$ begin
@@ -47,7 +51,7 @@ from pg_tables where schemaname in ('public','auth','inquiry_private','gf_auth')
 \gexec
 select rolname,rolsuper,rolbypassrls,rolcanlogin,rolinherit from pg_roles
   where rolname in ('anon','authenticated','service_role','groupflow_intake','groupflow_delivery') order by 1;
-select pg_get_userbyid(roleid),pg_get_userbyid(member),admin_option from pg_auth_members
+select pg_get_userbyid(roleid),pg_get_userbyid(member),pg_get_userbyid(grantor),admin_option,inherit_option,set_option from pg_auth_members
   where pg_get_userbyid(roleid) in ('anon','authenticated','service_role','groupflow_intake','groupflow_delivery') order by 1,2;
 SQL
   sql "$@" <<'SQL'
@@ -64,9 +68,10 @@ SQL
 snapshot before "${src[@]}"
 pg_dump "${src[@]}" "${schemas[@]}" --format=custom --file="$work/application.dump"
 pg_dumpall -h /var/run/postgresql -U supabase_admin --roles-only --no-role-passwords > "$work/roles.sql"
-initdb -D "$work/data" -U gf10_restore -A trust --no-locale > /dev/null
+initdb -D "$work/data" -U "$bootstrap" -A trust --no-locale --encoding=UTF8 > /dev/null
 pg_ctl -D "$work/data" -l "$work/server.log" -o "-k $work -p 55432 -c listen_addresses=''" -w start >/dev/null
-sql "${dst[@]}" -f "$work/roles.sql" >/dev/null
+# initdb already created precisely this role. Restore its ALTER and all grants.
+sed "/^CREATE ROLE ${bootstrap};$/d" "$work/roles.sql" | sql "${dst[@]}" >/dev/null
 sql "${dst[@]}" <<'SQL'
 create schema extensions;
 create extension if not exists pgcrypto with schema extensions;
