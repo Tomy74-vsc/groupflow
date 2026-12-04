@@ -23,3 +23,14 @@ it("keeps the inquiry reachable when all discovery sections are absent", () => {
   expect(html).toContain('id="demande"');
   expect(html).toContain("Relire ma demande");
 });
+
+it("formats fractional offer prices to the cent in French", () => {
+  const html = renderToStaticMarkup(<Showcase config={{
+    ...longCopy,
+    offers: { title: "Menu", description: "", items: [
+      { id: "menu", name: "Menu fictif", menu: "Assiette de saison", priceHT: 24.9, capacity: "seated" },
+    ] },
+  }} />);
+  expect(html).toContain("24,9 € HT");
+  expect(html).toContain("29,88 € TTC");
+});

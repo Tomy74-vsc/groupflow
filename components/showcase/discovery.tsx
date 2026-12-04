@@ -34,10 +34,12 @@ function RoomGallery({ rooms, ...selection }: { rooms: readonly Room[] } & Selec
   </article>)}</div>;
 }
 
+const price = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
+
 function OfferList({ offers, ...selection }: { offers: readonly Offer[] } & SelectionProps) {
   return offers.map(offer => <article key={offer.id} className={s.menuRow}>
     <h3>{offer.name}</h3><p>{offer.menu}</p>
-    <div><p className={s.price}>{offer.priceHT} € HT <span> / {offer.priceHT * 1.2} € TTC</span></p>
+    <div><p className={s.price}>{price.format(offer.priceHT)} € HT <span> / {price.format(offer.priceHT * 1.2)} € TTC</span></p>
       <Choice id={offer.id} name={offer.name} {...selection} /></div>
   </article>);
 }
