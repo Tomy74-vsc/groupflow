@@ -29,21 +29,33 @@ async function open(options) {
 }
 
 try {
-  for (const width of [375, 1280]) {
+  for (const { width, height, reducedMotion } of [[375, 700], [375, 800], [1280, 800]].flatMap(
+    ([width, height]) => ["no-preference", "reduce"].map(reducedMotion => ({ width, height, reducedMotion }))
+  )) {
     const pro = width === 1280;
-    const { page, context, unexpected } = await open({ viewport: { width, height: pro ? 800 : 700 }, reducedMotion: pro ? "no-preference" : "reduce" });
+    const { page, context, unexpected } = await open({ viewport: { width, height }, reducedMotion, locale: "fr-FR", isMobile: !pro, hasTouch: !pro });
     const button = name => page.getByRole("button", { name, exact: true });
     const capture = async (name, locator) => {
       await locator.evaluate(el => el.scrollIntoView({ block: "start" }));
-      await reviewCapture(page, process.env.CAPTURE_DIR, `inquiry-${width}-${name}`);
+      await reviewCapture(page, process.env.CAPTURE_DIR, `inquiry-${width}x${height}-${reducedMotion}-${name}`);
     };
     async function accessible() {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       await page.addScriptTag({ path: axe });
       assert.deepEqual(await page.evaluate(async () => (await window.axe.run("#demande")).violations.map(v => v.id)), []);
     }
+    let expectedSchedule = "Date flexible";
     if (pro) {
       await button("Choisir · Salon grenat").click();
+      await page.getByLabel("Invités").fill("10");
+      const configuration = page.getByText("Configuration à confirmer : 8 assis ou 12 debout.");
+      await configuration.waitFor();
+      await page.getByLabel("Invités").fill("13");
+      await page.getByText(/Ce groupe dépasse les deux configurations/).waitFor();
+      await page.getByLabel("Invités").fill("10");
+      await button("Choisir · Apéritif de maison").click();
+      assert.equal(await configuration.count(), 0);
+      assert.equal(await page.getByText(/Ce groupe dépasse/).count(), 0);
       await button("Choisir · Dîner sous les voûtes").click();
     }
     await page.locator("main > div a[href='#demande']").last().click();
@@ -64,7 +76,9 @@ try {
       assert.match(await page.locator("#event-date-error").innerText(), /à venir/);
       const date = new Date();
       date.setFullYear(date.getFullYear() + 1);
-      await page.locator("#event-date").fill(date.toISOString().slice(0, 10));
+      const iso = date.toISOString().slice(0, 10);
+      await page.getByLabel("Date", { exact: true }).fill(iso);
+      expectedSchedule = iso.split("-").reverse().join("/") + " à 19:30";
     }
     const guests = page.getByLabel("Invités");
     for (const invalid of ["0", "501", "1.5"]) {
@@ -92,6 +106,7 @@ try {
     const recap = page.getByRole("heading", { name: "Récapitulatif" });
     await recap.waitFor();
     assert.equal(await recap.evaluate(el => document.activeElement === el), true);
+    await capture("review", recap);
     if (pro) {
       assert.match(await page.locator("#demande").innerText(), /aurait à confirmer/);
       assert.match(await page.locator("#demande").innerText(), /Atelier Exemple/);
@@ -115,6 +130,8 @@ try {
     await receipt.waitFor();
     assert.equal(await receipt.count(), 1);
     assert.equal(await receipt.evaluate(el => el === document.activeElement), true);
+    assert.equal(await page.locator("#demande").getByText(expectedSchedule, { exact: true }).count(), 1);
+    assert.ok((await page.locator("#demande article").last().innerText()).includes(expectedSchedule));
     await capture("receipt", receipt);
     await capture("previews", page.getByRole("heading", { name: "Accusé organisateur" }));
     await accessible();
@@ -132,7 +149,7 @@ try {
     assert.equal(await page.getByRole("status").getByText("À définir").count(), 2);
     assert.deepEqual(unexpected, []);
     await context.close();
-    console.log(width, pro ? "professionnel" : "privé", "OK");
+    console.log(width, height, reducedMotion, pro ? "professionnel" : "privé", "OK");
   }
   const { page, context, unexpected } = await open({ javaScriptEnabled: false });
   await page.getByLabel("Nom fictif").fill("Exemple");
