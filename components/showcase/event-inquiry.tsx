@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { offers, rooms, type OfferId, type RoomId } from "./catalogue";
+import type { Room, Offer } from "./config";
 import discovery from "./discovery.module.css";
 import s from "./event-inquiry.module.css";
 
@@ -12,10 +12,12 @@ const empty = {
 type Draft = typeof empty;
 type Field = keyof Draft;
 type Errors = Partial<Record<Field, string>>;
-type Selection = { roomId?: RoomId; offerId?: OfferId };
+type Selection = { roomId?: string; offerId?: string };
 type Props = Selection & {
-  setRoom: (id?: RoomId) => void;
-  setOffer: (id?: OfferId) => void;
+  rooms: readonly Room[];
+  offers: readonly Offer[];
+  setRoom: (id?: string) => void;
+  setOffer: (id?: string) => void;
 };
 
 function validate(d: Draft) {
@@ -36,7 +38,7 @@ function validate(d: Draft) {
   return errors;
 }
 
-export function EventInquiry({ roomId, offerId, setRoom, setOffer }: Props) {
+export function EventInquiry({ rooms, offers, roomId, offerId, setRoom, setOffer }: Props) {
   const [draft, setDraft] = useState(empty);
   const [errors, setErrors] = useState<Errors>({});
   const [step, setStep] = useState<"draft" | "review" | "busy" | "receipt">("draft");
@@ -62,7 +64,7 @@ export function EventInquiry({ roomId, offerId, setRoom, setOffer }: Props) {
       capacityNote = `Configuration à confirmer : ${room.seated} assis ou ${room.standing} debout.`;
       if (+draft.guests > Math.max(room.seated, room.standing))
         capacityNote += " Ce groupe dépasse les deux configurations présentées.";
-    } else if (+draft.guests > (offer.id === "diner" ? room.seated : room.standing)) {
+    } else if (+draft.guests > room[offer.capacity]) {
       capacityNote = "Ce groupe dépasse la configuration présentée. Le lieu aurait à confirmer une autre configuration.";
     }
   }
@@ -111,7 +113,7 @@ export function EventInquiry({ roomId, offerId, setRoom, setOffer }: Props) {
       <div role="status" aria-atomic="true"><dl className={s.details}>
         {line("Espace", room?.name ?? "À définir")}{line("Offre", offer?.name ?? "À définir")}
       </dl></div>
-      <div className={discovery.links}><a href="#espaces">Choisir un espace</a><a href="#offres">Choisir une offre</a></div>
+      <div className={discovery.links}>{rooms.length > 0 && <a href="#espaces">Choisir un espace</a>}{offers.length > 0 && <a href="#offres">Choisir une offre</a>}</div>
       {(room || offer) && <button className={s.link} onClick={() => {
         setRoom();
         setOffer();

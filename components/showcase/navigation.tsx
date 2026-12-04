@@ -3,15 +3,11 @@
 import { useRef } from "react";
 import styles from "./showcase.module.css";
 
-const destinations = [
-  ["espaces", "Les espaces"],
-  ["offres", "Les offres"],
-  ["demande", "Parler de mon événement"],
-] as const;
+export type Destination = { id: string; label: string };
 
-export function Navigation() {
+export function Navigation({ destinations }: { destinations: readonly Destination[] }) {
   const disclosure = useRef<HTMLDetailsElement>(null);
-  const links = destinations.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>);
+  const links = destinations.map(({ id, label }) => <a key={id} href={`#${id}`}>{label}</a>);
 
   return <nav aria-label="Navigation de la maison">
     <div className={styles.desktopLinks}>{links}</div>
