@@ -1,0 +1,30 @@
+.theme {
+  --ink: #1d1714;
+  --paper: #fff2df;
+  --amber: #eac597;
+  --body-font: Arial, sans-serif;
+  --display-font: Georgia, serif;
+  --muted: #e3d3c0;
+  --divider: #735f4f;
+  --field-border: #978271;
+  --error: #ffbaaa;
+  --panel-surface: #251e19;
+  --aside-surface: #302620;
+  --header-rule: #fff2df77;
+  --control-height: 44px;
+  --field-radius: 2px;
+  --gutter: clamp(24px, 5vw, 90px);
+  --section-spacing: clamp(3rem, 6vw, 6rem);
+  --section-inset: max(24px, calc((100% - 1180px) / 2), 5vw);
+  --hero-position: 48% center;
+  --settle-duration: 850ms;
+  --settle-easing: ease-out;
+  --settle-scale: 1.025;
+  --hero-type: clamp(60px, 7.5vw, 114px);
+  --mobile-hero-type: clamp(45px, 12.3vw, 76px);
+  --section-type: clamp(2.6rem, 5.5vw, 5rem);
+  --hero-shade: radial-gradient(ellipse 56% 48% at 24% 63%, #1d171499 30%, transparent 100%),
+    linear-gradient(180deg, #1d1714da, transparent 25%, transparent 45%, #1d1714ed),
+    linear-gradient(90deg, #1d17149c, transparent 75%);
+  --mobile-hero-shade: linear-gradient(180deg, #1d1714dd, transparent 20%, #1d1714bc 35%, #1d1714cf 68%, var(--ink));
+}
