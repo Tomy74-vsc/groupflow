@@ -98,7 +98,7 @@ try {
           await control.focus();
           await page.keyboard.press("Space");
         }
-        const selected = page.getByRole("button", { name: "Sélectionné · " + name, exact: true });
+        const selected = control;
         assert.equal(await selected.getAttribute("aria-pressed"), "true");
         if (!mobile) assert.ok(await selected.evaluate(el => el.matches(":focus-visible") && getComputedStyle(el).outlineStyle !== "none"));
       };

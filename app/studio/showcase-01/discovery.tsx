@@ -3,10 +3,11 @@
 import Image from "next/image";
 import { useState } from "react";
 import { offers, rooms, type OfferId, type RoomId } from "./catalogue";
+import { EventInquiry } from "./event-inquiry";
 import s from "./discovery.module.css";
 
 function Choice({ name, active, onChoose }: { name: string; active: boolean; onChoose: () => void }) {
-  const label = active ? "Sélectionné" : "Choisir";
+  const label = "Choisir";
   return <button type="button" className={s.choice} aria-label={`${label} · ${name}`} aria-pressed={active} onClick={onChoose}>
     <span aria-hidden="true">{active ? "✓" : "+"}</span>{label}
   </button>;
@@ -15,9 +16,6 @@ function Choice({ name, active, onChoose }: { name: string; active: boolean; onC
 export function Discovery() {
   const [roomId, setRoom] = useState<RoomId>();
   const [offerId, setOffer] = useState<OfferId>();
-  const roomName = rooms.find(room => room.id === roomId)?.name;
-  const offerName = offers.find(offer => offer.id === offerId)?.name;
-
   return <>
     <section id="espaces" tabIndex={-1} aria-labelledby="espaces-titre" className={s.section}>
       <header className={s.intro}>
@@ -53,11 +51,8 @@ export function Discovery() {
     </section>
     <section id="demande" tabIndex={-1} aria-labelledby="demande-titre" className={s.section}>
       <header className={s.intro}><h2 id="demande-titre">Votre événement</h2><p>Vous êtes dans une simulation. Aucune demande n’est envoyée à la maison.</p></header>
-      <div role="status" aria-atomic="true"><dl className={s.selection}>
-        <div><dt>Espace</dt><dd>{roomName ?? "À définir"}</dd></div>
-        <div><dt>Offre</dt><dd>{offerName ?? "À définir"}</dd></div>
-      </dl></div>
-      <div className={s.links}><a href="#espaces">Choisir un espace</a><a href="#offres">Choisir une offre</a><a href="#maison">Retour à la maison</a></div>
+      <EventInquiry roomId={roomId} offerId={offerId} setRoom={setRoom} setOffer={setOffer} />
+      <a className={s.next} href="#maison">Retour à la maison</a>
     </section>
   </>;
 }
