@@ -24,7 +24,7 @@ html[data-universe] .panel{color-scheme:light} select{min-height:44px;width:100%
 <label class="field">Date souhaitée<input id="date" type="date" required></label>
 <details><summary>Préférences (facultatif)</summary>
 <label class="field">Espace<select id="room"><option>À définir</option><option>Salon grenat</option></select></label>
-<label class="field">Offre<select id="offer"><option>À définir</option><option>Dîner assis</option></select></label></details>
+<label class="field">Offre<select id="offer"><option>À définir</option><option>Dîner assis</option><option>Apéritif debout</option></select></label></details>
 <p id="capacity" role="status"></p></section>
 <section id="contact"><h2 tabindex="-1">Votre contact</h2>
 <label class="field">Adresse e-mail<input id="email" type="email" maxlength="254" required></label>
@@ -62,9 +62,17 @@ function update() {
   const business = byId('occasion').value === 'Entreprise';
   byId('company').parentElement.hidden = !business;
   byId('company').disabled = !business || byId('project').hidden;
-  const seats = byId('offer').selectedIndex ? 8 : 12;
-  byId('capacity').textContent = byId('room').selectedIndex && Number(byId('guests').value) > seats
-    ? 'Le groupe dépasse la configuration présentée. Le lieu pourra étudier une autre configuration.' : '';
+  const standing = byId('offer').selectedIndex === 2;
+  const specified = byId('offer').selectedIndex !== 0;
+  const capacity = specified && !standing ? 8 : 12;
+  const notes = [];
+  if (byId('room').selectedIndex) {
+    if (!specified) notes.push('Configuration à préciser : 8 assis ou 12 debout.');
+    if (Number(byId('guests').value) > capacity)
+      notes.push('Le groupe dépasse la configuration présentée. Le lieu pourra étudier une autre configuration.');
+  }
+  byId('capacity').textContent = notes.join(' ');
+
 }
 form.addEventListener('input', () => {
   for (const field of form.querySelectorAll('[aria-invalid]')) {
@@ -78,6 +86,10 @@ byId('start').onclick = () => { byId('start').hidden = true; form.hidden = false
 byId('back').onclick = () => show(step === 'review' && guided ? 'contact' : 'project');
 form.onsubmit = event => {
   event.preventDefault();
+  // Même règle que z.email() dans la version verrouillée. Vérifiée par le scénario navigateur.
+  const address = byId('email');
+  const emailFormat = /^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$/;
+  address.setCustomValidity(address.value && !emailFormat.test(address.value.trim()) ? 'Adresse invalide' : '');
   const invalid = form.querySelector('input:invalid');
   if (invalid) {
     const messages = {
