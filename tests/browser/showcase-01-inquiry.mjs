@@ -50,6 +50,9 @@ try {
       await page.getByLabel("Invités").fill("10");
       const configuration = page.getByText("Configuration à confirmer : 8 assis ou 12 debout.");
       await configuration.waitFor();
+      await page.getByLabel("Invités").fill("13");
+      await page.getByText(/Ce groupe dépasse les deux configurations/).waitFor();
+      await page.getByLabel("Invités").fill("10");
       await button("Choisir · Apéritif de maison").click();
       assert.equal(await configuration.count(), 0);
       assert.equal(await page.getByText(/Ce groupe dépasse/).count(), 0);

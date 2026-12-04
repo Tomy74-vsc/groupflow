@@ -56,11 +56,16 @@ export function EventInquiry({ roomId, offerId, setRoom, setOffer }: Props) {
   const chosen = step === "draft" || step === "review" ? { roomId, offerId } : selection;
   const room = rooms.find(r => r.id === chosen.roomId);
   const offer = offers.find(o => o.id === chosen.offerId);
-  const capacity = room && offer && (offer.id === "diner" ? room.seated : room.standing);
-  const mismatch = capacity !== undefined && +draft.guests > capacity;
-  const capacityNote = room && !offer
-    ? `Configuration à confirmer : ${room.seated} assis ou ${room.standing} debout.`
-    : mismatch ? "Ce groupe dépasse la configuration présentée. Le lieu aurait à confirmer une autre configuration." : undefined;
+  let capacityNote: string | undefined;
+  if (room) {
+    if (!offer) {
+      capacityNote = `Configuration à confirmer : ${room.seated} assis ou ${room.standing} debout.`;
+      if (+draft.guests > Math.max(room.seated, room.standing))
+        capacityNote += " Ce groupe dépasse les deux configurations présentées.";
+    } else if (+draft.guests > (offer.id === "diner" ? room.seated : room.standing)) {
+      capacityNote = "Ce groupe dépasse la configuration présentée. Le lieu aurait à confirmer une autre configuration.";
+    }
+  }
   const schedule = draft.flexible ? "Date flexible" : draft.date.split("-").reverse().join("/") + " à " + draft.time;
   function update<K extends Field>(key: K, value: Draft[K]) {
     setDraft(old => ({ ...old, [key]: value }));
