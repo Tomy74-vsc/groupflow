@@ -23,3 +23,40 @@ node tests/browser/showcase-01.mjs
 node tests/browser/showcase-01-inquiry.mjs
 node tests/browser/showcase-01-lab.mjs
 ```
+
+## GX-04B · Trois établissements fictifs
+
+La route statique `/studio/univers/[slug]` lit la table fermée de
+`fixtures/showcase/univers.ts`. Les trois entrées passent par Showcase,
+Discovery et EventInquiry. Le choix d’un espace ou d’une offre alimente la
+même demande en mémoire. Les deux nouvelles maisons omettent la FAQ.
+
+| Slug | Fond / texte / accent | Typographie et composition | Mouvement |
+| --- | --- | --- | --- |
+| cinematic-night | #1d1714 / #fff2df / #eac597 | Maison Aurèle, Georgia sur photographie plein écran. Configuration et visuels de Showcase 01. | Mise en place de 850 ms |
+| organic-editorial | #f8f4e9 / #283024 / #495934 | Maison Sève, pile Palatino–Georgia, titre italique, marges généreuses et portrait encadré. Sur mobile, le texte précède la photo décalée à droite. | Variation d’opacité sur 420 ms |
+| contemporary-social | #fff9eb / #141c36 / #173aa7 | Halle Cadence, Arial gras en capitales, légendes monospace, bandeau compact au-dessus du panorama. | Statique |
+
+Les tokens des surfaces, contrôles, erreurs, tailles et espacements sont
+définis dans `components/showcase/tokens.module.css`. Le formulaire clair
+utilise les contrôles natifs en mode clair. Le mouvement réduit laisse
+immédiatement visibles le texte, l’image et le lien de demande.
+
+Les deux nouveaux WebP locaux ont été générés pour cette démonstration avec
+l’outil d’image intégré, sur deux briefs originaux, sans photo source,
+marque ou lieu identifiable. Aucun fichier tiers ni attribution externe.
+La galerie réemploie le fichier du hero. L’image de Maison Sève
+(`/showcase-univers/verriere.webp`, 800 × 1200) cadre l’olivier et le lin,
+point focal 52 % / 55 %. Celle de Halle Cadence
+(`/showcase-univers/comptoir.webp`, 1600 × 533) conserve le bar à gauche
+et les tablées dans la bande centrale, point focal 44 % / 50 %.
+
+Avec le serveur et les variables ci-dessus, lancer les parcours des trois
+univers et les mesures mobiles à cache froid.
+
+```sh
+node tests/browser/showcase-univers.mjs
+for slug in organic-editorial cinematic-night contemporary-social; do
+  SHOWCASE_PATH="/studio/univers/$slug" node tests/browser/showcase-01-lab.mjs
+done
+```

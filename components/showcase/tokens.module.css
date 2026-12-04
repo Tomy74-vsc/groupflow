@@ -28,3 +28,35 @@
     linear-gradient(90deg, #1d17149c, transparent 75%);
   --mobile-hero-shade: linear-gradient(180deg, #1d1714dd, transparent 20%, #1d1714bc 35%, #1d1714cf 68%, var(--ink));
 }
+
+.theme[data-universe="editorial"] {
+  --ink: #f8f4e9;
+  --paper: #283024;
+  --amber: #495934;
+  --muted: #505547;
+  --divider: #b4b5a3;
+  --field-border: #747968;
+  --error: #983020;
+  --panel-surface: #fffdf6;
+  --aside-surface: #eae9dc;
+  --header-rule: #b4b5a3;
+  --display-font: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  --hero-position: 52% 55%;
+  --section-spacing: clamp(3.5rem, 8vw, 7rem);
+}
+
+.theme[data-universe="social"] {
+  --ink: #fff9eb;
+  --paper: #141c36;
+  --amber: #173aa7;
+  --muted: #384054;
+  --divider: #999aa4;
+  --field-border: #666d81;
+  --error: #a12c14;
+  --panel-surface: #fffdf6;
+  --aside-surface: #ebeafa;
+  --header-rule: #141c36;
+  --display-font: Arial, Helvetica, sans-serif;
+  --hero-position: 44% 50%;
+  --section-spacing: clamp(2rem, 4vw, 4rem);
+}

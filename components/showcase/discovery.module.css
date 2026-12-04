@@ -36,3 +36,8 @@
   .gallery article + article { padding-top: 0; }
   .selection { gap: 1.25rem; }
 }
+
+:global([data-universe]) .gallery:has(article:only-child) { grid-template-columns: 1fr; }
+:global([data-universe]) .gallery article:only-child img {
+  width: 100%; height: clamp(12rem, 32vw, 26rem); object-fit: cover; object-position: 50% 68%;
+}

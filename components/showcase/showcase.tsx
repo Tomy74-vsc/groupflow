@@ -6,9 +6,9 @@ import styles from "./showcase.module.css";
 import tokens from "./tokens.module.css";
 import { cn } from "../../lib/utils";
 
-function Hero({ hero, destinations }: { hero: ShowcaseConfig["hero"]; destinations: Destination[] }) {
+function Hero({ hero, destinations }: Pick<ShowcaseConfig, "hero"> & { destinations: Destination[] }) {
   return <div className={styles.hero} id="maison" tabIndex={-1}>
-    <Image className={styles.art} src={hero.photo} alt={hero.alt} fill preload unoptimized />
+    <Image className={styles.art} src={hero.photo} alt={hero.alt} {...(hero.dimensions ?? { fill: true })} preload unoptimized />
     <header className={styles.header}>
       <span className={styles.brand}>{hero.brand}</span>
       <Navigation destinations={destinations} />
@@ -30,7 +30,7 @@ export function Showcase({ config }: { config: ShowcaseConfig }) {
   if (offers?.items.length) destinations.push({ id: "offres", label: offers.title });
   destinations.push({ id: "demande", label: hero.action });
 
-  return <main className={cn(tokens.theme, styles.showcase)} lang="fr">
+  return <main className={cn(tokens.theme, styles.showcase)} data-universe={config.theme} lang="fr">
     <a className={styles.skip} href="#demande">Aller à la demande simulée</a>
     <Hero hero={hero} destinations={destinations} />
     <Discovery rooms={rooms} offers={offers} faq={faq} inquiry={inquiry} />
