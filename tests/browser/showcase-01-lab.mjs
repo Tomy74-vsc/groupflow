@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
 const origin = "http://127.0.0.1:3104";
+const routePath = process.env.SHOWCASE_PATH ?? "/studio/showcase-01";
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 console.log("Chromium", browser.version());
 try {
@@ -40,16 +41,17 @@ try {
           }
         }).observe({ type: "layout-shift", buffered: true });
       });
-      assert.equal((await page.goto(origin + "/studio/showcase-01", { waitUntil: "networkidle" })).status(), 200);
+      assert.equal((await page.goto(origin + routePath, { waitUntil: "networkidle" })).status(), 200);
       await page.waitForFunction(() => window.sample.lcp > 0);
       await page.waitForTimeout(1500); // Same observation window after network idle for all cases.
-      const sample = await page.evaluate(photoPath => {
+      const sample = await page.evaluate(() => {
+        const photoPath = new URL(document.querySelector("#maison img").currentSrc).pathname;
         const resources = performance.getEntriesByType("resource");
         const media = resources.filter(e => new URL(e.name).pathname === photoPath);
         return { ...window.sample, mediaBody: media.reduce((n,e) => n + e.encodedBodySize, 0),
           mediaTransfer: media.reduce((n,e) => n + e.transferSize, 0),
           bytes: [...performance.getEntriesByType("navigation"), ...resources].reduce((n,e) => n + e.transferSize, 0) };
-      }, "/showcase-01/maison-aurele-hero.webp");
+      });
       assert.ok(sample.mediaBody > 0);
       results.push({ round, reducedMotion, ...sample });
       await page.close();

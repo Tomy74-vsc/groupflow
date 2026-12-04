@@ -26,6 +26,7 @@ export interface SectionContent<T> {
 }
 
 export interface ShowcaseConfig {
+  theme?: "editorial" | "social";
   hero: {
     brand: string;
     eyebrow: string;
@@ -36,6 +37,7 @@ export interface ShowcaseConfig {
     photo: string;
     alt: string;
     credit: string;
+    dimensions?: { width: number; height: number };
   };
   rooms?: SectionContent<Room>;
   offers?: SectionContent<Offer>;

@@ -36,3 +36,5 @@
   .grid, .previews { grid-template-columns: 1fr; }
   .result .details { gap: .85rem; }
 }
+
+:global([data-universe]) :is(.panel, .result) { color-scheme: light; }

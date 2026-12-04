@@ -67,3 +67,53 @@
   .offer { margin-bottom: 18px; font-size: 16px; }
   .credit { align-self: flex-start; }
 }
+
+/* Both daylight layouts keep all copy outside the photograph. */
+.showcase[data-universe] .hero { display: grid; min-height: auto; }
+.showcase[data-universe] .hero::before { content: none; }
+.showcase[data-universe] .art { position: static; width: 100%; height: 100%; z-index: auto; grid-area: art; animation: none; }
+.showcase[data-universe] .header { grid-area: head; z-index: 1; }
+.showcase[data-universe] .copy { grid-area: copy; margin: 0; }
+.showcase[data-universe] .credit { grid-area: credit; margin: .55rem 0 1.4rem; }
+
+.showcase[data-universe="editorial"] .hero {
+  grid-template: "head head" auto "copy art" auto ". credit" auto / 1.05fr 1fr;
+  column-gap: clamp(2rem, 5vw, 6rem);
+}
+.showcase[data-universe="editorial"] .art {
+  margin-top: 2rem; height: clamp(340px, 63vh, 680px);
+  padding: 8px; border: 1px solid var(--divider);
+}
+.showcase[data-universe="editorial"] .copy { align-self: center; padding: 2.5rem 0; }
+.showcase[data-universe="editorial"] .copy em { color: var(--amber); }
+.showcase[data-universe="editorial"] .credit { text-align: right; font-style: italic; }
+
+.showcase[data-universe="social"] .hero { grid-template: "head" auto "copy" auto "art" auto "credit" auto / minmax(0, 1fr); }
+.showcase[data-universe="social"] .brand { font-weight: 800; }
+.showcase[data-universe="social"] .copy {
+  display: grid; grid-template-columns: 1.5fr 1fr; column-gap: 2.5rem;
+  align-items: end; padding: 2rem 0;
+}
+.showcase[data-universe="social"] .eyebrow { grid-column: 1 / -1; font: bold .8rem monospace; }
+.showcase[data-universe="social"] .copy h1 {
+  grid-row: span 2; margin: .5rem 0 0; font-weight: 900; line-height: .88; text-transform: uppercase;
+}
+.showcase[data-universe="social"] .copy em { font-style: normal; color: var(--amber); }
+.showcase[data-universe="social"] .offer { margin-bottom: .7rem; }
+.showcase[data-universe="social"] .cta { justify-self: start; }
+.showcase[data-universe="social"] .art { aspect-ratio: 3 / 1; height: auto; border-block: 3px solid var(--paper); }
+.showcase[data-universe="social"] .credit { font-family: monospace; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .showcase[data-universe="editorial"] .art { animation: reveal 420ms ease-out; }
+}
+@keyframes reveal { from { opacity: .78; } to { opacity: 1; } }
+
+@media (max-width: 720px) {
+  .showcase[data-universe="editorial"] .hero { grid-template: "head" auto "copy" auto "art" auto "credit" auto / minmax(0, 1fr); }
+  .showcase[data-universe="editorial"] .copy { padding: 1.75rem 0 1.4rem; }
+  .showcase[data-universe="editorial"] .art { width: 90%; justify-self: end; height: clamp(245px, 38vh, 380px); margin: 0; }
+  .showcase[data-universe="social"] .copy { display: block; padding: 1.5rem 0; }
+  .showcase[data-universe="social"] .copy h1 { font-size: clamp(3.25rem, 16vw, 6rem); margin-bottom: 1rem; }
+  .showcase[data-universe="social"] .art { aspect-ratio: 1.65; }
+}
