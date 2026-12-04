@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="fr" class="theme">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' file: 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; connect-src 'none'">
+<title>Projet événementiel · Simulation locale</title>
+<link rel="stylesheet" href="../../components/showcase/tokens.module.css">
+<link rel="stylesheet" href="../../components/showcase/event-inquiry.module.css">
+<style>
+* {box-sizing:border-box} [hidden]{display:none!important} body{margin:0;background:var(--ink);color:var(--paper);font:1rem/1.5 var(--body-font)} main{max-width:48rem;margin:auto;padding:1rem}
+h1,h2{font-family:var(--display-font);line-height:1.15} h2{margin-top:.8rem} label.field{margin:.7rem 0} select,button,input{font:inherit}
+html[data-universe] .panel{color-scheme:light} select{min-height:44px;width:100%} button{border:0} button.link{background:transparent} :focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+</style>
+<main>
+<h1>Votre événement</h1>
+<p>Simulation locale · Coordonnées fictives uniquement.</p>
+<button id="start" class="primary">Faire une demande</button>
+<form class="panel" method="dialog" novalidate hidden>
+<p id="progress" aria-live="polite"></p>
+<section id="project"><h2 tabindex="-1">Le projet</h2>
+<label class="field">Occasion<select id="occasion"><option>Particulier</option><option>Entreprise</option></select></label>
+<label class="field" hidden>Entreprise (facultatif)<input id="company" maxlength="120"></label>
+<label class="field">Nombre d’invités<input id="guests" type="number" min="1" max="1000" required></label>
+<label class="check"><input id="flex" type="checkbox">Date flexible</label>
+<label class="field">Date souhaitée<input id="date" type="date" required></label>
+<details><summary>Préférences (facultatif)</summary>
+<label class="field">Espace<select id="room"><option>À définir</option><option>Salon grenat</option></select></label>
+<label class="field">Offre<select id="offer"><option>À définir</option><option>Dîner assis</option></select></label></details>
+<p id="capacity" role="status"></p></section>
+<section id="contact"><h2 tabindex="-1">Votre contact</h2>
+<label class="field">Adresse e-mail<input id="email" type="email" maxlength="254" required></label>
+<label class="check"><input id="consent" type="checkbox" required>J’accepte de partager ces informations avec le lieu pour qu’il réponde à ma demande.</label></section>
+<section id="review" hidden><h2 tabindex="-1">Relire ma demande</h2><dl class="details"></dl></section>
+<p id="problem" class="error" role="alert"></p>
+<button class="link" id="back" type="button" hidden>Modifier</button>
+<button class="primary" id="next">Relire ma demande</button>
+</form>
+<section class="result" id="receipt" hidden><h2 tabindex="-1">Demande reçue</h2><p>Simulation. Le lieu étudiera votre demande. Seul son accord explicite sur les conditions acceptées confirme la réservation.</p></section>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const guided = location.hash === '#guide';
+const form = document.querySelector('form');
+let step = 'project';
+function show(target) {
+  step = target;
+  byId('progress').textContent = guided ? 'Étape ' + (['project','contact','review'].indexOf(target) + 1) + ' sur 3' : '';
+  byId('problem').textContent = '';
+  for (const id of ['project','contact','review']) {
+    const visible = id === target || (!guided && target === 'project' && id === 'contact');
+    byId(id).hidden = !visible;
+    for (const input of byId(id).querySelectorAll('input,select')) input.disabled = !visible;
+  }
+  byId('back').hidden = target === 'project';
+  byId('next').textContent = target === 'review' ? 'Simuler la demande' : guided && target === 'project' ? 'Continuer' : 'Relire ma demande';
+  update();
+  byId(target).querySelector('h2').focus();
+}
+function update() {
+  const flexible = byId('flex').checked;
+  byId('date').parentElement.hidden = flexible;
+  byId('date').disabled = flexible || byId('project').hidden;
+  const business = byId('occasion').value === 'Entreprise';
+  byId('company').parentElement.hidden = !business;
+  byId('company').disabled = !business || byId('project').hidden;
+  const seats = byId('offer').selectedIndex ? 8 : 12;
+  byId('capacity').textContent = byId('room').selectedIndex && Number(byId('guests').value) > seats
+    ? 'Le groupe dépasse la configuration présentée. Le lieu pourra étudier une autre configuration.' : '';
+}
+form.addEventListener('input', () => {
+  for (const field of form.querySelectorAll('[aria-invalid]')) {
+    field.removeAttribute('aria-invalid');
+    field.removeAttribute('aria-describedby');
+  }
+  byId('problem').textContent = '';
+  update();
+});
+byId('start').onclick = () => { byId('start').hidden = true; form.hidden = false; show('project'); };
+byId('back').onclick = () => show(step === 'review' && guided ? 'contact' : 'project');
+form.onsubmit = event => {
+  event.preventDefault();
+  const invalid = form.querySelector('input:invalid');
+  if (invalid) {
+    const messages = {
+      guests: 'Indiquez un nombre entier de 1 à 1 000.',
+      date: 'Choisissez aujourd’hui ou une date future, ou cochez « Date flexible ».',
+      email: 'Indiquez une adresse e-mail valide.',
+      consent: 'Acceptez le partage avec le lieu pour envoyer la demande.'
+    };
+    byId('problem').textContent = messages[invalid.id];
+    invalid.setAttribute('aria-describedby', 'problem');
+    invalid.setAttribute('aria-invalid', 'true');
+    invalid.focus();
+    return;
+  }
+  if (guided && step === 'project') return show('contact');
+  if (step === 'review') {
+    form.hidden = true; byId('receipt').hidden = false; byId('receipt').querySelector('h2').focus(); return;
+  }
+  const list = document.querySelector('dl');
+  list.replaceChildren();
+  const rows = [
+    ['Occasion', byId('occasion').value], ['Entreprise', byId('occasion').value === 'Entreprise' && byId('company').value],
+    ['Invités', byId('guests').value], ['Date souhaitée', byId('flex').checked ? 'Date flexible' : byId('date').value],
+    ['Espace', byId('room').value], ['Offre', byId('offer').value], ['Capacité', byId('capacity').textContent],
+    ['Adresse e-mail', byId('email').value], ['Partage avec le lieu', 'Accepté']
+  ];
+  for (const [label,value] of rows) if (value) {
+    const term = document.createElement('dt'), description = document.createElement('dd');
+    term.textContent = label; description.textContent = value; list.append(term,description);
+  }
+  show('review');
+};
+// Horloge commune de la fixture, jour civil du lieu synthétique.
+byId('date').min = '2026-12-04';
+</script>
+</html>
