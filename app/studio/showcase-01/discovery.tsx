@@ -50,7 +50,7 @@ export function Discovery() {
       </dl>
     </section>
     <section id="demande" tabIndex={-1} aria-labelledby="demande-titre" className={s.section}>
-      <header className={s.intro}><h2 id="demande-titre">Votre événement</h2><p>Vous êtes dans une simulation. Aucune demande n’est envoyée à la maison.</p></header>
+      <header className={s.intro}><h2 id="demande-titre">Votre événement</h2><p>Simulez une demande avec des coordonnées fictives. Rien n’est envoyé et aucune réservation n’est effectuée.</p></header>
       <EventInquiry roomId={roomId} offerId={offerId} setRoom={setRoom} setOffer={setOffer} />
       <a className={s.next} href="#maison">Retour à la maison</a>
     </section>

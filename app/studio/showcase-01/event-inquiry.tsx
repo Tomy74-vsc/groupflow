@@ -56,8 +56,11 @@ export function EventInquiry({ roomId, offerId, setRoom, setOffer }: Props) {
   const chosen = step === "draft" || step === "review" ? { roomId, offerId } : selection;
   const room = rooms.find(r => r.id === chosen.roomId);
   const offer = offers.find(o => o.id === chosen.offerId);
-  const capacity = room && (offer?.id === "diner" ? room.seated : room.standing);
+  const capacity = room && offer && (offer.id === "diner" ? room.seated : room.standing);
   const mismatch = capacity !== undefined && +draft.guests > capacity;
+  const capacityNote = room && !offer
+    ? `Configuration à confirmer : ${room.seated} assis ou ${room.standing} debout.`
+    : mismatch ? "Ce groupe dépasse la configuration présentée. Le lieu aurait à confirmer une autre configuration." : undefined;
   const schedule = draft.flexible ? "Date flexible" : draft.date.split("-").reverse().join("/") + " à " + draft.time;
   function update<K extends Field>(key: K, value: Draft[K]) {
     setDraft(old => ({ ...old, [key]: value }));
@@ -104,7 +107,11 @@ export function EventInquiry({ roomId, offerId, setRoom, setOffer }: Props) {
         {line("Espace", room?.name ?? "À définir")}{line("Offre", offer?.name ?? "À définir")}
       </dl></div>
       <div className={discovery.links}><a href="#espaces">Choisir un espace</a><a href="#offres">Choisir une offre</a></div>
-      {(room || offer) && <button className={s.link} onClick={() => { setRoom(); setOffer(); }}>Effacer les préférences</button>}
+      {(room || offer) && <button className={s.link} onClick={() => {
+        setRoom();
+        setOffer();
+        heading.current?.focus();
+      }}>Effacer les préférences</button>}
     </aside>
     <form method="dialog" noValidate autoComplete="off" onSubmit={review} className={s.panel}>
       <noscript>Activez JavaScript pour essayer cette simulation locale.</noscript>
@@ -123,7 +130,7 @@ export function EventInquiry({ roomId, offerId, setRoom, setOffer }: Props) {
         {!draft.flexible && <>{field("date", "Date", "date")}{field("time", "Heure", "time")}</>}
         {field("guests", "Invités (1 à 500)")}{field("budget", "Budget global (€ · facultatif)")}
       </div>
-      {mismatch && <p className={s.note}>Ce groupe dépasse la configuration présentée. Le lieu aurait à confirmer une autre configuration.</p>}
+      {capacityNote && <p className={s.note}>{capacityNote}</p>}
       <h3>Votre contact fictif</h3>
       <div className={s.grid}>{field("contact", "Nom fictif", "text", 100)}{field("email", "E-mail fictif", "email", 254)}
         {field("phone", "Téléphone (facultatif)", "tel", 32)}
@@ -147,7 +154,7 @@ export function EventInquiry({ roomId, offerId, setRoom, setOffer }: Props) {
           {draft.phone && line("Téléphone", draft.phone)}{draft.occasion === "Professionnel" && draft.company && line("Entreprise", draft.company)}
           {draft.needs && line("Besoins", draft.needs)}</>}
       </dl>
-      {mismatch && <p className={s.note}>Le groupe dépasse la configuration présentée. Le lieu aurait à confirmer une autre configuration.</p>}
+      {capacityNote && <p className={s.note}>{capacityNote}</p>}
       <p>Maison fictive. Disponibilité, capacité et tarifs restent à confirmer.</p>
       {receipt ? <div className={s.previews}>
         <article><h4>Accusé organisateur</h4><small>Aperçu non envoyé</small><p>{draft.contact}, votre demande simulée concerne {draft.guests} invités. Une demande ne vaut pas réservation.</p></article>

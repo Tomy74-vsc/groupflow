@@ -85,7 +85,7 @@ try {
         await page.getByRole("link", { name: "Retour à la maison" }).click();
       }
       await cta.click();
-      await page.getByText("Vous êtes dans une simulation.", { exact: false }).waitFor();
+      await page.getByText("Rien n’est envoyé et aucune réservation n’est effectuée.", { exact: false }).waitFor();
       await checkAxe();
       const recap = page.getByRole("status");
       assert.equal(await recap.getByText("À définir").count(), 2);
@@ -125,6 +125,13 @@ try {
       assert.match(await recap.innerText(), /Salon grenat/);
       assert.match(await recap.innerText(), /Apéritif de maison/);
       await capture("demande");
+      const clear = page.getByRole("button", { name: "Effacer les préférences" });
+      await clear.focus();
+      await page.keyboard.press("Enter");
+      const preferences = page.getByRole("heading", { name: "Vos préférences" });
+      assert.ok(await preferences.evaluate(el => el === document.activeElement && el.matches(":focus-visible") && getComputedStyle(el).outlineStyle !== "none"));
+      assert.equal(await recap.getByText("À définir").count(), 2);
+      await capture("preferences-effacees");
       await checkAxe();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       assert.equal(mediaTransfers.filter(url => url.endsWith("maison-aurele-hero.webp")).length, 1);
