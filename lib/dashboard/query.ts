@@ -16,7 +16,7 @@ export const change = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("note"), tenant: id, inquiry: id, value: z.string().trim().min(1).max(500) }),
 ]);
 export type Status = typeof statuses[number];
-export type Inquiry = { id: string; party_size: number; requested_date: string; status: Status };
+export type Inquiry = { id: string; party_size: number; requested_date: string | null; status: Status };
 export type Result = { tenants: { id: string; name: string }[] } |
   { rows: Inquiry[]; more: boolean; name: string } |
   { detail: Inquiry & { contact_email: string }; notes: {id: string; body: string}[]; name: string };

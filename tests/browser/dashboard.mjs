@@ -13,6 +13,8 @@ const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH 
 try {
   for (const width of [375,1280]) {
     const page = await browser.newPage({viewport:{width,height:850}});
+    const visibleRow = width === 375 ? { ...row, requested_date: null } : row;
+    const dateLabel = visibleRow.requested_date ?? "Flexible date";
     let failNote = true;
     let status = "new";
     const notes = [];
@@ -31,8 +33,8 @@ try {
         else status = input.value;
         return route.fulfill({json:null});
       }
-      const json = url.searchParams.has("inquiry") ? {name,detail:{...row,status,contact_email:"guest@example.invalid"}, notes} :
-        url.searchParams.has("tenant") ? {name,rows:[row],more:false} : {tenants:[{id:tenant,name}]};
+      const json = url.searchParams.has("inquiry") ? {name,detail:{...visibleRow,status,contact_email:"guest@example.invalid"}, notes} :
+        url.searchParams.has("tenant") ? {name,rows:[visibleRow],more:false} : {tenants:[{id:tenant,name}]};
       await route.fulfill({json});
     });
     await page.goto(origin + "/dashboard");
@@ -40,9 +42,10 @@ try {
     await page.keyboard.press("Enter");
     for (const view of ["list","detail","conflict","error","recovered"]) {
       if (view === "detail") {
-        await page.getByRole("link",{name:row.requested_date}).focus();
+        await page.getByRole("link",{name:dateLabel}).focus();
         await page.keyboard.press("Enter");
         await page.getByRole("button",{name:"Add note"}).waitFor();
+        await page.getByRole("heading",{name:"Inquiry for " + dateLabel}).waitFor();
       } else if (view === "list") await page.getByRole("table").waitFor();
       else if (view === "conflict") {
         await page.getByLabel(/New note/).fill("Please confirm the seating plan.");

@@ -25,8 +25,20 @@ export const establishmentSchema = z.strictObject({
   profile: profileSchema,
 });
 
+// Optional owner-published context, bound to the existing publication revision.
+const reference = label(120);
+export const eventContextSchema = z.strictObject({
+  timeZone: z.string().max(100).optional(),
+  consentVersion: reference,
+  rooms: z.array(z.strictObject({ id: reference, seated: z.int().nonnegative(), standing: z.int().nonnegative() }))
+    .refine(items => new Set(items.map(item => item.id)).size === items.length),
+  offers: z.array(z.strictObject({ id: reference, capacity: z.enum(["seated", "standing"]) }))
+    .refine(items => new Set(items.map(item => item.id)).size === items.length),
+});
+
 export const publicationSchema = z.strictObject({
   revision: z.uuid(),
+  eventContext: eventContextSchema.optional(),
   slug: publicationSlug,
   name: establishmentSchema.shape.name,
   palette: profileSchema.shape.palette,
