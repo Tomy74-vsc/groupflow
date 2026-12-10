@@ -1,4 +1,6 @@
 import { expect, it } from "vitest";
+import { establishmentSchema, publicProjection } from "../lib/onboarding/config";
+import venue from "../fixtures/onboarding/cedar-room.json";
 import { civilDay, evaluate } from "../lib/inquiry/qualification";
 import { projectSchema, type Project } from "../lib/inquiry/project";
 
@@ -30,4 +32,11 @@ it("sépare contraintes techniques, qualification et préférences publiées", (
   expect(decide({ roomId: "other-tenant" })).toBe("invalid");
   expect(decide({ offerId: "withdrawn" })).toBe("invalid");
   expect(evaluate(project, settings, undefined, instant)).toBe("unavailable");
+});
+
+it("lie les références validées à la publication de ce lieu", () => {
+  const revision = "00000000-0000-4000-8000-000000000001";
+  const config = establishmentSchema.parse({ ...venue, eventContext: context });
+  expect(publicProjection(config, revision)).toMatchObject({ revision, slug: venue.slug, eventContext: context });
+  expect(publicProjection(establishmentSchema.parse(venue), revision).eventContext).toBeUndefined();
 });

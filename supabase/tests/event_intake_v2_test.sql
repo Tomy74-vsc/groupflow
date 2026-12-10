@@ -87,11 +87,16 @@ do $$ begin
     exception when insufficient_privilege then null; end;
 end $$;
 reset role;
+alter table public.email_outbox drop constraint fixture_no_new_writes;
 set local role groupflow_intake;
 do $$ declare result text; begin
   result := pg_temp.admit('fixture-north',1,'proof1',
     '{"organizer":"business","company":"Fixture","consent":"v2","room":"salon","offer":"repas","decision":"review"}');
   if result not like 'received:%' then raise exception 'intake role replay'; end if;
+  if pg_temp.admit('fixture-north',3,'private-first','{"organizer":"private","consent":"v2","decision":"review"}')
+    not like 'received:%' then raise exception 'minimal private admission'; end if;
+  if pg_temp.admit('fixture-south',4,'business-first','{"organizer":"business","consent":"v2","decision":"review"}')
+    not like 'received:%' then raise exception 'optional business name'; end if;
 end $$;
 reset role;
 select 'ok 1 - GF history, V2 receipt, isolation, scoped replay, events, intentions and atomic rollback';

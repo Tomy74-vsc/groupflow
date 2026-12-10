@@ -11,6 +11,9 @@ cleanup() {
 trap cleanup EXIT
 socket=${GF_TEST_SOCKET:-/var/run/postgresql}
 port=${GF_TEST_PORT:-5432}
+[[ "$socket" == /* && "$socket" != *,* && "$port" =~ ^[0-9]+$ && -S "$socket/.s.PGSQL.$port" ]] || {
+  echo 'Local fixture PostgreSQL socket required'; exit 1;
+}
 src=(-h "$socket" -p "$port" -U supabase_admin -d postgres)
 schemas=(--schema=public --schema=auth --schema=gf_auth --schema=inquiry_private)
 sql() { psql -X -qAt -v ON_ERROR_STOP=1 "$@"; }

@@ -17,14 +17,6 @@ export const profileSchema = z.strictObject({
 });
 export const publicationSlug = z.string().max(80).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).refine(slug => !getPublicGroupPage(slug), "Reserved public slug");
 
-export const establishmentSchema = z.strictObject({
-  id: z.uuid(),
-  slug: publicationSlug,
-  name: label(80),
-  active: z.boolean(),
-  profile: profileSchema,
-});
-
 // Optional owner-published context, bound to the existing publication revision.
 const reference = label(120);
 export const eventContextSchema = z.strictObject({
@@ -34,6 +26,15 @@ export const eventContextSchema = z.strictObject({
     .refine(items => new Set(items.map(item => item.id)).size === items.length),
   offers: z.array(z.strictObject({ id: reference, capacity: z.enum(["seated", "standing"]) }))
     .refine(items => new Set(items.map(item => item.id)).size === items.length),
+});
+
+export const establishmentSchema = z.strictObject({
+  id: z.uuid(),
+  slug: publicationSlug,
+  name: label(80),
+  active: z.boolean(),
+  profile: profileSchema,
+  eventContext: eventContextSchema.optional(),
 });
 
 export const publicationSchema = z.strictObject({

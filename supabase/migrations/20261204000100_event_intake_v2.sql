@@ -7,7 +7,7 @@ create table inquiry_private.projects (
   tenant_id uuid not null,
   inquiry_id uuid not null,
   organizer text not null check (organizer in ('private','business')),
-  company text check (organizer='business' and length(company) between 1 and 120),
+  company text check (company is null or (organizer='business' and length(company) between 1 and 120)),
   room_id text check (length(room_id) between 1 and 120),
   offer_id text check (length(offer_id) between 1 and 120),
   venue_zone text check (length(venue_zone) between 1 and 100),
