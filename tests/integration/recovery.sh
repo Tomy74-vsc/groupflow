@@ -142,6 +142,22 @@ if ! cmp -s "$work/before.grants" "$work/after.grants"; then
 fi
 cmp -s "$work/before.rows" "$work/after.rows" || { echo 'Row/count/role comparison failed'; exit 1; }
 sql "${dst[@]}" <<'SQL'
+-- The isolated restored cluster has the original roles and effective ACLs.
+begin;
+do $$ begin
+  perform set_config('gx08.test_key',request_key::text,true),
+    set_config('gx08.test_selector','fixture-north@'||tenant_id,true)
+    from public.inquiries where date_flexible;
+end $$;
+set local role groupflow_intake;
+do $$ declare replay text; begin
+  perform set_config('groupflow.admission_v2',
+    '{"organizer":"business","company":"Fixture","room":"salon","offer":"repas","consent":"v2","decision":"review"}',true);
+  replay := inquiry_private.submit(current_setting('gx08.test_selector'),current_setting('gx08.test_key')::uuid,
+    'guest@example.invalid',8,null,'fixture-north',false);
+  if replay not like 'received:%' then raise exception 'restored intake role replay'; end if;
+end $$;
+rollback;
 -- Exercise a subject export and scoped erasure on the recovered copy.
 do $$ declare source_id uuid; entry public.inquiries%rowtype; begin
   select id into strict source_id from public.tenants where slug='fixture-north';

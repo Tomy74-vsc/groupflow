@@ -88,11 +88,15 @@ do $$ begin
 end $$;
 reset role;
 alter table public.email_outbox drop constraint fixture_no_new_writes;
-set local role groupflow_intake;
+-- Supabase's pgTAP runner cannot assume the private intake role. Check its
+-- effective grant here; the restore drill also invokes submit as that role.
 do $$ declare result text; begin
+  if not has_function_privilege('groupflow_intake',
+    'inquiry_private.submit(text,uuid,text,integer,date,text,boolean)','EXECUTE') then
+    raise exception 'missing intake capability'; end if;
   result := pg_temp.admit('fixture-north',1,'proof1',
     '{"organizer":"business","company":"Fixture","consent":"v2","room":"salon","offer":"repas","decision":"review"}');
-  if result not like 'received:%' then raise exception 'intake role replay'; end if;
+  if result not like 'received:%' then raise exception 'authorized replay'; end if;
   if pg_temp.admit('fixture-north',3,'private-first','{"organizer":"private","consent":"v2","decision":"review"}')
     not like 'received:%' then raise exception 'minimal private admission'; end if;
   if pg_temp.admit('fixture-south',4,'business-first','{"organizer":"business","consent":"v2","decision":"review"}')
