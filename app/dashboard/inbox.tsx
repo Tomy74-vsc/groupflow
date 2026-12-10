@@ -92,11 +92,11 @@ function View({ query }: { query: string }) {
         <Link key={s} aria-current={(params.get("status") ?? "all") === s ? "page" : undefined}
           href={href({status:s === "all" ? null : s, page:null})}>{s === "all" ? "All" : labels[s]}</Link>)}</nav>
       {data.rows.length ? <Table><caption>Group dining requests</caption><thead><tr><th scope="col">Requested date</th><th scope="col">Guests</th><th scope="col">Status</th></tr></thead>
-        <tbody>{data.rows.map(row => <tr key={row.id}><td><Link aria-label={`Inquiry for ${row.requested_date}, ${row.party_size} guests, reference ${row.id}`} href={href({inquiry:row.id})}>{row.requested_date}</Link></td><td>{row.party_size}</td><td><Badge status={row.status}/></td></tr>)}</tbody></Table> : <p>No matching inquiries.</p>}
+        <tbody>{data.rows.map(row => <tr key={row.id}><td><Link aria-label={`Inquiry for ${row.requested_date ?? "Flexible date"}, ${row.party_size} guests, reference ${row.id}`} href={href({inquiry:row.id})}>{row.requested_date ?? "Flexible date"}</Link></td><td>{row.party_size}</td><td><Badge status={row.status}/></td></tr>)}</tbody></Table> : <p>No matching inquiries.</p>}
       <nav aria-label="Pagination">{page > 1 && <Link href={href({page:String(page-1)})}>Previous</Link>} Page {page} {data.more && <Link href={href({page:String(page+1)})}>Next</Link>}</nav>
     </> : <>
       <Link href={href({inquiry:null})}>Back to inquiries</Link>
-      <h2>Inquiry for {data.detail.requested_date}</h2>
+      <h2>Inquiry for {data.detail.requested_date ?? "Flexible date"}</h2>
       <p>{data.detail.party_size} guests · <Badge status={data.detail.status}/></p>
       <a href={"mailto:" + encodeURIComponent(data.detail.contact_email).replace("%40", "@")}>Reply to {data.detail.contact_email}</a>
       <form onSubmit={e => save(e, "status")}><label>Inquiry status<select key={data.detail.status} name="value" defaultValue={data.detail.status}>{statuses.map(s => <option key={s} value={s}>{labels[s]}</option>)}</select></label><button disabled={busy}>Save status</button>{feedback("status")}</form>

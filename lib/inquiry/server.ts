@@ -1,3 +1,5 @@
+import { submissionSchema, type AdmissionResult } from "./project";
+import { evaluate } from "./qualification";
 import { createHash } from "node:crypto";
 import postgres from "postgres";
 import { getPublicGroupPage } from "../../app/r/[slug]/public-settings";
@@ -23,7 +25,7 @@ export async function resolveGroupPage(slug: string, operatorTenant?: string) {
   const { name, palette, description, groupSettings } = entry;
   return {
     page: { status: "active" as const, branding: { name, palette }, description, groupSettings },
-    admission: { ...config, settings: groupSettings, selector },
+    admission: { ...config, settings: groupSettings, selector, eventContext: entry.eventContext },
     installation: installationLink(origin, slug),
   };
 }
@@ -91,4 +93,36 @@ export async function submit(slug: string, input: unknown) {
     if (result.outcome === "limited") return 429;
     return result.outcome === "accepted" ? 200 : 409;
   });
+}
+
+// Server adapter reserved for the next UI contract. Uses only the existing intake login.
+export async function submitProject(slug: string, input: unknown, token: string): Promise<AdmissionResult> {
+  const parsed = submissionSchema.safeParse(input);
+  if (!parsed.success) return { kind: "invalid" };
+  if (!inquirySchema.shape.token.safeParse(token).success) return { kind: "verification_required" };
+  try {
+    const { admission } = await resolveGroupPage(slug);
+    if (!admission || !("eventContext" in admission)) return { kind: "unavailable" };
+    const proof = await verifyWithLimit(() => verify(token, admission));
+    if (proof !== 200) return { kind: proof === 429 ? "rate_limited" : "verification_required" };
+    const { key, project } = parsed.data;
+    const digest = createHash("sha256").update(token).digest("hex");
+    return await database(admission.url).begin(async tx => {
+      const [gate] = await tx`select inquiry_private.is_active(${admission.selector}) as active, transaction_timestamp() as instant`;
+      if (!gate.active) return { kind: "unavailable" } as const;
+      const decision = evaluate(project, admission.settings, admission.eventContext, new Date(gate.instant));
+      const envelope = { organizer: project.organizer.kind, company: project.organizer.kind === "business" ?
+        project.organizer.company : undefined, room: project.roomId, offer: project.offerId, consent: project.consentVersion,
+        zone: project.schedule.kind === "fixed" ? admission.eventContext?.timeZone : undefined, decision };
+      await tx`select set_config('groupflow.admission_v2', ${JSON.stringify(envelope)}, true)`;
+      const date = project.schedule.kind === "fixed" ? project.schedule.date : null;
+      const [result] = await tx`select inquiry_private.submit(${admission.selector}, ${key}, ${project.email},
+        ${project.guests}, ${date}, ${digest}, ${decision === "qualified"}) as outcome`;
+      const kind = result.outcome;
+      if (typeof kind === "string" && kind.startsWith("received:")) return { kind: "received", receiptRef: kind.slice(9) } as const;
+      if (kind === "limited") return { kind: "rate_limited" } as const;
+      if (kind === "invalid" || kind === "conflict" || kind === "unavailable") return { kind } as AdmissionResult;
+      return { kind: "verification_required" } as const;
+    });
+  } catch { return { kind: "unavailable" }; }
 }

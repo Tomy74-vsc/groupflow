@@ -17,16 +17,29 @@ export const profileSchema = z.strictObject({
 });
 export const publicationSlug = z.string().max(80).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).refine(slug => !getPublicGroupPage(slug), "Reserved public slug");
 
+// Optional owner-published context, bound to the existing publication revision.
+const reference = label(120);
+export const eventContextSchema = z.strictObject({
+  timeZone: z.string().max(100).optional(),
+  consentVersion: reference,
+  rooms: z.array(z.strictObject({ id: reference, seated: z.int().nonnegative(), standing: z.int().nonnegative() }))
+    .refine(items => new Set(items.map(item => item.id)).size === items.length),
+  offers: z.array(z.strictObject({ id: reference, capacity: z.enum(["seated", "standing"]) }))
+    .refine(items => new Set(items.map(item => item.id)).size === items.length),
+});
+
 export const establishmentSchema = z.strictObject({
   id: z.uuid(),
   slug: publicationSlug,
   name: label(80),
   active: z.boolean(),
   profile: profileSchema,
+  eventContext: eventContextSchema.optional(),
 });
 
 export const publicationSchema = z.strictObject({
   revision: z.uuid(),
+  eventContext: eventContextSchema.optional(),
   slug: publicationSlug,
   name: establishmentSchema.shape.name,
   palette: profileSchema.shape.palette,
@@ -36,5 +49,6 @@ export const publicationSchema = z.strictObject({
 
 export function publicProjection(venue: z.infer<typeof establishmentSchema>, revision: string) {
   const { description, palette, groupSettings } = venue.profile;
-  return publicationSchema.parse({ revision, slug: venue.slug, name: venue.name, description, palette, groupSettings });
+  return publicationSchema.parse({ revision, slug: venue.slug, name: venue.name, description, palette, groupSettings,
+    ...(venue.eventContext ? { eventContext: venue.eventContext } : {}) });
 }

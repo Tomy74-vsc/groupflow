@@ -9,7 +9,12 @@ cleanup() {
   rm -rf -- "$work"
 }
 trap cleanup EXIT
-src=(-h /var/run/postgresql -U supabase_admin -d postgres)
+socket=${GF_TEST_SOCKET:-/var/run/postgresql}
+port=${GF_TEST_PORT:-5432}
+[[ "$socket" == /* && "$socket" != *,* && "$port" =~ ^[0-9]+$ && -S "$socket/.s.PGSQL.$port" ]] || {
+  echo 'Local fixture PostgreSQL socket required'; exit 1;
+}
+src=(-h "$socket" -p "$port" -U supabase_admin -d postgres)
 schemas=(--schema=public --schema=auth --schema=gf_auth --schema=inquiry_private)
 sql() { psql -X -qAt -v ON_ERROR_STOP=1 "$@"; }
 # PostgreSQL records membership grantors. Preserve the source bootstrap identity
@@ -27,11 +32,16 @@ end $$;
 insert into auth.users(id) values ('10000000-0000-4000-8000-000000000010');
 insert into public.memberships(tenant_id,user_id)
   select id,'10000000-0000-4000-8000-000000000010' from public.tenants where slug='fixture-north';
-do $$ declare t record; begin
-  for t in select slug from public.tenants loop
-    if inquiry_private.submit(t.slug,gen_random_uuid(),'guest@example.invalid',8,'2030-02-02',t.slug,true)<>'accepted'
-      then raise exception 'fixture admission'; end if;
-  end loop;
+-- Exercise both generations in the same backup. No transport is running.
+insert into inquiry_private.publications(tenant_id,revision)
+  select id,id from public.tenants where slug='fixture-north';
+do $$ declare venue uuid; result text; begin
+  select id into strict venue from public.tenants where slug='fixture-north';
+  perform set_config('groupflow.admission_v2',
+    '{"organizer":"business","company":"Fixture","room":"salon","offer":"repas","consent":"v2","decision":"review"}',true);
+  result := inquiry_private.submit('fixture-north@'||venue,gen_random_uuid(),'guest@example.invalid',8,null,'fixture-north',false);
+  if result not like 'received:%' or inquiry_private.submit('fixture-south',gen_random_uuid(),'guest@example.invalid',
+    8,'2030-02-02','fixture-south',true)<>'accepted' then raise exception 'fixture admission'; end if;
 end $$;
 insert into public.inquiry_notes(tenant_id,inquiry_id,body) select tenant_id,id,'Fixture note' from public.inquiries;
 insert into public.inquiry_events(tenant_id,inquiry_id,event_type) select tenant_id,id,'fixture' from public.inquiries;
@@ -108,7 +118,7 @@ select format('set role %I; grant usage on schema public to public; reset role;'
 from pg_namespace n cross join lateral aclexplode(coalesce(nspacl,acldefault('n',nspowner)))
 where nspname='public' and grantee=0 and privilege_type='USAGE';
 SQL
-pg_dumpall -h /var/run/postgresql -U supabase_admin --roles-only --no-role-passwords > "$work/roles.sql"
+pg_dumpall -h "$socket" -p "$port" -U supabase_admin --roles-only --no-role-passwords > "$work/roles.sql"
 initdb -D "$work/data" -U "$bootstrap" -A trust --no-locale --encoding=UTF8 > /dev/null
 pg_ctl -D "$work/data" -l "$work/server.log" -o "-k $work -p 55432 -c listen_addresses=''" -w start >/dev/null
 # initdb already created precisely this role. Restore its ALTER and all grants.
@@ -132,6 +142,22 @@ if ! cmp -s "$work/before.grants" "$work/after.grants"; then
 fi
 cmp -s "$work/before.rows" "$work/after.rows" || { echo 'Row/count/role comparison failed'; exit 1; }
 sql "${dst[@]}" <<'SQL'
+-- The isolated restored cluster has the original roles and effective ACLs.
+begin;
+do $$ begin
+  perform set_config('gx08.test_key',request_key::text,true),
+    set_config('gx08.test_selector','fixture-north@'||tenant_id,true)
+    from public.inquiries where date_flexible;
+end $$;
+set local role groupflow_intake;
+do $$ declare replay text; begin
+  perform set_config('groupflow.admission_v2',
+    '{"organizer":"business","company":"Fixture","room":"salon","offer":"repas","consent":"v2","decision":"review"}',true);
+  replay := inquiry_private.submit(current_setting('gx08.test_selector'),current_setting('gx08.test_key')::uuid,
+    'guest@example.invalid',8,null,'fixture-north',false);
+  if replay not like 'received:%' then raise exception 'restored intake role replay'; end if;
+end $$;
+rollback;
 -- Exercise a subject export and scoped erasure on the recovered copy.
 do $$ declare source_id uuid; entry public.inquiries%rowtype; begin
   select id into strict source_id from public.tenants where slug='fixture-north';
@@ -139,17 +165,27 @@ do $$ declare source_id uuid; entry public.inquiries%rowtype; begin
   if entry.contact_email<>'guest@example.invalid'
     or (select count(*) from public.inquiry_notes where (tenant_id,inquiry_id)=(source_id,entry.id))<>1
     then raise exception 'export scope'; end if;
+  if not entry.date_flexible or entry.requested_date is not null
+    or not exists(select from inquiry_private.projects where (tenant_id,inquiry_id)=(source_id,entry.id) and offer_id='repas')
+    or not exists(select from inquiry_private.admission_events where (tenant_id,inquiry_id)=(source_id,entry.id)
+      and version=1 and event_type='inquiry.received') then raise exception 'restored V2 dossier'; end if;
   delete from inquiry_private.proofs where tenant_id=source_id and request_key=entry.request_key;
   delete from public.inquiries where (tenant_id,id)=(source_id,entry.id);
   if exists(select from public.inquiry_notes where tenant_id=source_id)
     or exists(select from public.inquiry_events where tenant_id=source_id)
     or exists(select from public.email_outbox where tenant_id=source_id)
+    or exists(select from inquiry_private.projects where tenant_id=source_id)
+    or exists(select from inquiry_private.admission_events where tenant_id=source_id)
     or exists(select from inquiry_private.delivery where tenant_id=source_id)
     or exists(select from inquiry_private.decisions where tenant_id=source_id)
     or exists(select from inquiry_private.proofs where tenant_id=source_id)
     or (select count(*) from public.inquiries where tenant_id<>source_id)<>1
     or (select count(*) from public.email_outbox where tenant_id<>source_id)<>1
     then raise exception 'erasure scope'; end if;
+  -- Operational fallback on the recovered copy: run only the GF writer.
+  if inquiry_private.submit('fixture-north',gen_random_uuid(),'fallback@example.invalid',8,
+    current_date+10,'fallback',true)<>'accepted' or exists(select from inquiry_private.projects where tenant_id=source_id)
+    then raise exception 'GF fallback'; end if;
 end $$;
 SQL
 cleanup

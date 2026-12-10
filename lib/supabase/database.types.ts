@@ -47,14 +47,14 @@ isOneToOne: true
                   ]
                 },"inquiries": {
                   Row: {
-                    "contact_email": string,"created_at": string,"id": string,"party_size": number,"request_key": string,"requested_date": string,"status": Database["public"]['Enums']["inquiry_status"],"tenant_id": string
+                    "contact_email": string,"created_at": string,"date_flexible": boolean,"id": string,"party_size": number,"request_key": string,"requested_date": string | null,"status": Database["public"]['Enums']["inquiry_status"],"tenant_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "contact_email": string,"created_at"?: string,"id"?: string,"party_size": number,"request_key"?: string,"requested_date": string,"status"?: Database["public"]['Enums']["inquiry_status"],"tenant_id": string
+                    "contact_email": string,"created_at"?: string,"date_flexible"?: boolean,"id"?: string,"party_size": number,"request_key"?: string,"requested_date"?: string | null,"status"?: Database["public"]['Enums']["inquiry_status"],"tenant_id": string
                   }
                   Update: {
-                    "contact_email"?: string,"created_at"?: string,"id"?: string,"party_size"?: number,"request_key"?: string,"requested_date"?: string,"status"?: Database["public"]['Enums']["inquiry_status"],"tenant_id"?: string
+                    "contact_email"?: string,"created_at"?: string,"date_flexible"?: boolean,"id"?: string,"party_size"?: number,"request_key"?: string,"requested_date"?: string | null,"status"?: Database["public"]['Enums']["inquiry_status"],"tenant_id"?: string
                   }
                   Relationships: [
                     {
