@@ -49,5 +49,6 @@ export const publicationSchema = z.strictObject({
 
 export function publicProjection(venue: z.infer<typeof establishmentSchema>, revision: string) {
   const { description, palette, groupSettings } = venue.profile;
-  return publicationSchema.parse({ revision, slug: venue.slug, name: venue.name, description, palette, groupSettings });
+  return publicationSchema.parse({ revision, slug: venue.slug, name: venue.name, description, palette, groupSettings,
+    ...(venue.eventContext ? { eventContext: venue.eventContext } : {}) });
 }
